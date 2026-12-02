@@ -27,7 +27,7 @@ export default async function RiderDashboard() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Rider" title={`Karibu, ${session.user.fullName.split(" ")[0]}`} description={`${profile?.motorbikeRegNo} · rated ${Number(profile?.ratingAvg ?? 5).toFixed(1)} by ${profile?.ratingCount ?? 0} customers`} />
+      <PageHeader eyebrow={profile?.motorbikeRegNo ?? "Rider"} title={`Karibu, ${session.user.fullName.split(" ")[0]}`} description={`Rated ${Number(profile?.ratingAvg ?? 5).toFixed(1)} · ${profile?.ratingCount ?? 0} reviews`} />
 
       <AvailabilityToggle online={online} />
 
@@ -48,11 +48,11 @@ export default async function RiderDashboard() {
 
       <SectionCard
         title={`Requests${offers.length ? ` · ${offers.length}` : ""}`}
-        description={online ? "Accept fast — first rider wins the ride." : "Go online to receive requests."}
+        description={online ? "First to accept wins." : "Go online to get requests."}
         action={<Button asChild size="sm" variant="ghost"><Link href="/rider/requests">View all <ArrowRight className="h-3.5 w-3.5" /></Link></Button>}
       >
         {offers.length === 0 ? (
-          <EmptyState icon={Bike} title={online ? "No requests right now" : "You are offline"} description={online ? "New requests appear here automatically." : "Flip the switch above to start receiving rides."} />
+          <EmptyState icon={Bike} title={online ? "No requests yet" : "You are offline"} description={online ? "This list updates itself." : "Go online to receive rides."} />
         ) : (
           <div className="space-y-3">
             {offers.slice(0, 2).map((offer) => <OfferCard key={offer.bookingId} offer={offer} />)}

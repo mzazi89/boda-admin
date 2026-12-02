@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Bike, Clock, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { requireCustomer } from "@/lib/auth/session";
 import { getSettings, isWithinOperatingHours, operatingHoursLabel } from "@/lib/settings";
@@ -17,30 +17,29 @@ export default async function BookPage() {
   const open = isWithinOperatingHours(settings);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader
         eyebrow="New ride"
         title="Where are you going?"
-        description="Type the exact pickup point and destination — a shop, gate, stage or building. No map needed."
         actions={<Button asChild variant="ghost" size="sm"><Link href="/app"><ArrowLeft className="h-4 w-4" /> Back</Link></Button>}
       />
 
       {active ? (
-        <Alert variant="warning" title="You already have a ride in progress">
-          Finish or cancel {active.code} before booking another.{" "}
+        <Alert variant="warning" title="Ride already in progress">
+          Finish or cancel {active.code} first.{" "}
           <Link href={`/app/rides/${active.id}`} className="font-semibold underline">Open ride</Link>
         </Alert>
       ) : null}
 
       {!open ? (
-        <Alert variant="warning" title="We are closed right now">
-          Booking is available {operatingHoursLabel(settings)}. You can still browse your past rides.
+        <Alert variant="warning" title="Closed right now">
+          Booking hours: {operatingHoursLabel(settings)}
         </Alert>
       ) : null}
 
       {!settings.paymentMethods.mpesa && !settings.paymentMethods.cash ? (
-        <Alert variant="destructive" title="Payments temporarily disabled">
-          No payment method is enabled. Please try again later.
+        <Alert variant="destructive" title="Payments disabled">
+          No payment method is enabled right now.
         </Alert>
       ) : null}
 
@@ -54,19 +53,6 @@ export default async function BookPage() {
         customerPhone={session.user.phone}
       />
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        {[
-          { icon: Bike, title: "Verified riders", body: "ID, licence and motorcycle checked" },
-          { icon: ShieldCheck, title: "Pickup code", body: "Ride starts only after code check" },
-          { icon: Clock, title: "Service hours", body: operatingHoursLabel(settings) },
-        ].map((item) => (
-          <div key={item.title} className="rounded-xl border border-ink-100 bg-white p-3">
-            <item.icon className="h-4 w-4 text-electric-600" />
-            <p className="mt-1.5 text-[12px] font-semibold text-ink-900">{item.title}</p>
-            <p className="text-[11px] leading-snug text-ink-500">{item.body}</p>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
