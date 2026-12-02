@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 30% 8%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 30% 8%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 30% 8%;
+
+    /* Deep black is the brand primary */
+    --primary: 222 32% 8%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 20% 96%;
+    --secondary-foreground: 222 30% 12%;
+
+    --muted: 220 20% 96%;
+    --muted-foreground: 220 10% 42%;
+
+    /* Electric blue accent */
+    --accent: 224 100% 97%;
+    --accent-foreground: 226 82% 42%;
+
+    --destructive: 0 76% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 16% 90%;
+    --input: 220 16% 88%;
+    /* Electric blue focus ring */
+    --ring: 226 100% 60%;
+
+    --radius: 0.875rem;
+  }
+
+  .dark {
+    --background: 222 32% 6%;
+    --foreground: 210 20% 96%;
+    --card: 222 28% 9%;
+    --card-foreground: 210 20% 96%;
+    --popover: 222 28% 9%;
+    --popover-foreground: 210 20% 96%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 222 32% 8%;
+    --secondary: 222 22% 14%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 222 22% 14%;
+    --muted-foreground: 218 12% 64%;
+    --accent: 222 24% 16%;
+    --accent-foreground: 210 20% 96%;
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 222 20% 18%;
+    --input: 222 20% 20%;
+    --ring: 226 100% 62%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-electric-200 text-electric-900;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+
+  /* Numeric alignment for financial tables */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .surface {
+    @apply rounded-2xl border border-ink-100 bg-white shadow-soft;
+  }
+
+  .surface-muted {
+    @apply rounded-2xl border border-ink-100/80 bg-ink-50/60;
+  }
+
+  .label-xs {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500;
+  }
+
+  .stat-value {
+    @apply font-display text-2xl font-semibold tracking-tight tabular text-ink-950;
+  }
+
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, rgba(11, 13, 18, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(11, 13, 18, 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(rgba(11, 13, 18, 0.14) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .glass {
+    @apply border border-white/15 bg-white/10 backdrop-blur-xl;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 130, 150, 0.4) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgba(120, 130, 150, 0.35);
+  }
+}
+
+@layer utilities {
+  .animate-in-up {
+    animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .safe-bottom {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+  }
+}
