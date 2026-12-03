@@ -14,7 +14,11 @@ export const metadata: Metadata = {
     template: `%s · ${PORTAL_NAME}`,
   },
   description:
-    "Request a trusted boda boda in seconds. Transparent KES fares, M-Pesa payments, verified riders and live ride status — no maps needed.",
+    PORTAL === "customer"
+      ? "Riders quote the price, you agree it, then pay cash or M-Pesa in-app. Verified riders, live ride status, no maps needed."
+      : PORTAL === "rider"
+        ? "Set your own price on every request, keep cash fares and withdraw M-Pesa earnings. 1% commission, capped at KES 200 unpaid."
+        : "Owner and staff console: approve riders, monitor bookings, collect 1% commission and pay withdrawals.",
   applicationName: PORTAL_NAME,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
@@ -34,9 +38,8 @@ export const metadata: Metadata = {
   keywords: ["boda boda", "Kenya", "Nairobi", "ride hailing", "M-Pesa", "motorbike taxi"],
   authors: [{ name: PORTAL_NAME }],
   openGraph: {
-    title: "BodaGo — Boda Boda hailing for Kenya",
-    description:
-      "Verified riders, upfront KES fares and M-Pesa payments. Book a boda in seconds.",
+    title: `${PORTAL_NAME} — ${PORTAL_META[PORTAL].title}`,
+    description: PORTAL_META[PORTAL].audience,
     type: "website",
     locale: "en_KE",
   },

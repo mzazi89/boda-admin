@@ -13,6 +13,8 @@ export const metadata = { title: "Book a boda — no account needed" };
 export const dynamic = "force-dynamic";
 
 export default async function PublicBookPage() {
+  if (PORTAL !== "customer") redirect(`${PORTAL_URLS.customer}/book`);
+
   const settings = await getSettings({ fresh: true });
   const open = isWithinOperatingHours(settings);
 
