@@ -99,11 +99,18 @@ export function RiderRegisterForm() {
           <Field
             label="Registration number"
             htmlFor="motorbikeRegNo"
-            hint="e.g. KMFA 123B"
+            hint="Any format · KMFA 123B or KMFA123B"
             error={state.fieldErrors?.motorbikeRegNo}
             required
           >
-            <Input id="motorbikeRegNo" name="motorbikeRegNo" placeholder="KMFA 123B" required />
+            <Input
+              id="motorbikeRegNo"
+              name="motorbikeRegNo"
+              placeholder="KMFA 123B"
+              autoCapitalize="characters"
+              autoComplete="off"
+              required
+            />
           </Field>
           <Field
             label="Motorcycle model"

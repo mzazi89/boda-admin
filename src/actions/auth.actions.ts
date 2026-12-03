@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
@@ -194,13 +194,17 @@ export async function registerRiderAction(_prev: AuthState, formData: FormData):
     return { fieldErrors: { phone: "These details are already registered. Try signing in." } };
   }
 
+  // Compare plates ignoring spaces, dashes and case so KMFA 123B and kmfa-123b
+  // are recognised as the same motorcycle.
+  const plateKey = data.motorbikeRegNo.replace(/[^A-Z0-9]/g, "");
+
   const [duplicateRider] = await db
     .select({ id: riderProfiles.id })
     .from(riderProfiles)
     .where(
       or(
         eq(riderProfiles.nationalId, data.nationalId),
-        eq(riderProfiles.motorbikeRegNo, data.motorbikeRegNo),
+        sql`regexp_replace(upper(${riderProfiles.motorbikeRegNo}), '[^A-Z0-9]', '', 'g') = ${plateKey}`,
       )!,
     )
     .limit(1);

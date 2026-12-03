@@ -3,7 +3,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { uploads } from "@/lib/db/schema";
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 const ALLOWED: Record<string, string[]> = {
   "image/jpeg": ["jpg", "jpeg"],
@@ -48,7 +48,7 @@ export async function saveUpload(
   }
   if (file.size === 0) throw new UploadError("The selected file is empty");
   if (file.size > MAX_UPLOAD_BYTES) {
-    throw new UploadError("File is larger than the 5 MB limit");
+    throw new UploadError("File is larger than the 4 MB limit");
   }
 
   const mime = file.type || "application/octet-stream";

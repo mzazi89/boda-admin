@@ -82,8 +82,14 @@ export const registerRiderSchema = z
     motorbikeRegNo: z
       .string()
       .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{2,3}\s?\d{2,3}[A-Z]{0,2}$/, "Use a format such as KMFA 123B"),
+      .min(3, "Enter the motorcycle registration number")
+      .max(20, "Registration number is too long")
+      // Riders type plates by hand, so any layout is accepted: KMFA 123B,
+      // KMFA123B, KDA 123 A, GKB-123X, KM 1234. We only normalise the text.
+      .transform((value) => value.toUpperCase().replace(/[^A-Z0-9 /-]/g, "").replace(/\s+/g, " ").trim())
+      .refine((value) => (value.match(/[A-Z0-9]/g) ?? []).length >= 3, {
+        message: "Enter at least 3 letters or digits",
+      }),
     motorbikeModel: z.string().trim().min(2, "Enter the motorcycle model").max(120),
     serviceArea: z.string().trim().max(120).optional(),
     profilePhotoUrl: z.string().trim().min(1, "Upload a profile photo"),
