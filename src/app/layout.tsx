@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 
 import { Toaster } from "@/components/ui/toaster";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +13,21 @@ export const metadata: Metadata = {
   description:
     "Request a trusted boda boda in seconds. Transparent KES fares, M-Pesa payments, verified riders and live ride status — no maps needed.",
   applicationName: "BodaGo",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "BodaGo",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: ["/icons/icon-192.png"],
+  },
+  formatDetection: { telephone: true, address: false, email: false },
   keywords: ["boda boda", "Kenya", "Nairobi", "ride hailing", "M-Pesa", "motorbike taxi"],
   authors: [{ name: "BodaGo" }],
   openGraph: {
@@ -28,9 +45,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: light)", color: "#0b0d12" },
     { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
   ],
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -38,6 +56,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-KE" suppressHydrationWarning>
       <body className="min-h-dvh bg-background font-sans text-foreground">
         {children}
+        <InstallPrompt />
+        <ServiceWorkerRegistrar />
         <Toaster />
       </body>
     </html>

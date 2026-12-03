@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireRider } from "@/lib/auth/session";
 import { getRiderProfileBundle, getRiderStats } from "@/lib/bookings/queries";
 import { PageHeader, SectionCard } from "@/components/app/primitives";
+import { InstallAppButton } from "@/components/pwa/install-prompt";
 import { RiderProfileForm } from "@/components/rider/forms";
 import { UserAvatar } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,10 @@ export default async function RiderProfilePage() {
           serviceArea={profile.serviceArea}
           profilePhotoUrl={profile.profilePhotoUrl}
         />
+      </SectionCard>
+
+      <SectionCard title="Mobile app" description="Install the rider app on your phone's home screen.">
+        <InstallAppButton />
       </SectionCard>
 
       <SectionCard title="Security" description="Change your password from your account settings">

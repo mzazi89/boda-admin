@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { customerProfiles } from "@/lib/db/schema";
 import { requireCustomer } from "@/lib/auth/session";
 import { PageHeader, SectionCard } from "@/components/app/primitives";
+import { InstallAppButton } from "@/components/pwa/install-prompt";
 import { CustomerProfileForm, ChangePasswordForm } from "@/components/customer/profile-forms";
 import { UserAvatar } from "@/components/ui/misc";
 import { formatKenyanPhone } from "@/lib/money";
@@ -34,6 +35,10 @@ export default async function CustomerProfilePage() {
           email={session.user.email}
           defaultPickup={profile?.defaultPickup ?? null}
         />
+      </SectionCard>
+
+      <SectionCard title="Mobile app" description="Add BodaGo to your home screen — no store download.">
+        <InstallAppButton />
       </SectionCard>
 
       <SectionCard title="Password">

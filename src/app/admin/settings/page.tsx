@@ -4,6 +4,7 @@ import { getSettings } from "@/lib/settings";
 import { updateSettingsAction } from "@/actions/admin.actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader, SectionCard } from "@/components/app/primitives";
+import { InstallAppButton } from "@/components/pwa/install-prompt";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/misc";
@@ -26,7 +27,12 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Platform" title="Settings" description="Fares, commission, payments, service areas and notifications. Changes apply to the next booking." />
+      <PageHeader
+        eyebrow="Platform"
+        title="Settings"
+        description="Fares, commission, payments, service areas and notifications. Changes apply to the next booking."
+        actions={<InstallAppButton />}
+      />
 
       {!canEdit ? <Alert variant="warning" title="Read-only">Only the owner can change platform settings.</Alert> : null}
 
