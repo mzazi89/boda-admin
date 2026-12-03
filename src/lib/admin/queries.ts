@@ -33,7 +33,7 @@ export async function getOverview() {
       completed: sql<number>`(select count(*) from bookings where status = 'TRIP_COMPLETED')::int`,
       cancelled: sql<number>`(select count(*) from bookings where status = 'CANCELLED')::int`,
       revenue: sql<string>`(select coalesce(sum(final_fare),0) from bookings where status = 'TRIP_COMPLETED')::text`,
-      commission: sql<string>`(select coalesce(sum(commission_amount),0) from bookings where status = 'TRIP_COMPLETED')::text`,
+      commission: sql<string>`(select coalesce(sum(commission_amount),0) from bookings where status <> 'CANCELLED')::text`,
       riderEarnings: sql<string>`(select coalesce(sum(rider_earnings),0) from bookings where status = 'TRIP_COMPLETED')::text`,
       pendingWithdrawals: sql<string>`(select coalesce(sum(amount),0) from withdrawals where status in ('PENDING','APPROVED'))::text`,
       pendingWithdrawalCount: sql<number>`(select count(*) from withdrawals where status = 'PENDING')::int`,
@@ -190,7 +190,7 @@ export async function getFinanceSummary() {
       withdrawalsPending: sql<string>`(select coalesce(sum(amount),0) from withdrawals where status in ('PENDING','APPROVED'))::text`,
       outstanding: sql<string>`(select coalesce(sum(outstanding_commission),0) from rider_wallets)::text`,
       commissionDue: sql<string>`(select coalesce(sum(outstanding_commission),0) from rider_wallets where outstanding_commission > 0)::text`,
-      monthCommission: sql<string>`(select coalesce(sum(commission_amount),0) from bookings where status = 'TRIP_COMPLETED' and completed_at >= ${monthStart.toISOString()}::timestamptz)::text`,
+      monthCommission: sql<string>`(select coalesce(sum(commission_amount),0) from bookings where status <> 'CANCELLED' and accepted_at >= ${monthStart.toISOString()}::timestamptz)::text`,
       monthRevenue: sql<string>`(select coalesce(sum(final_fare),0) from bookings where status = 'TRIP_COMPLETED' and completed_at >= ${monthStart.toISOString()}::timestamptz)::text`,
     })
     .from(sql`(select 1) as x`);

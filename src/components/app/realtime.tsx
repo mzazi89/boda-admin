@@ -126,7 +126,10 @@ export function PulseRefresher({
   const last = React.useRef<string>("");
   const [ready, setReady] = React.useState(false);
 
-  const state = usePulse(() => undefined);
+  const state = usePulse((payload) => {
+    // Fan the poll out to ring tones and any other listener without extra network calls.
+    window.dispatchEvent(new CustomEvent("boda:pulse-data", { detail: payload }));
+  });
 
   React.useEffect(() => {
     if (!state) return;

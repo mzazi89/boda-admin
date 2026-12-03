@@ -67,11 +67,10 @@ export default async function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="6. Pickup code and safety">
+      <LegalSection heading="6. Meeting your rider">
         <p>
-          Every ride has a 4-digit pickup code. Share it with the rider only after you have checked the rider&apos;s name,
-          photo and motorcycle registration against the app. Never start a trip without the code — it is your protection
-          against the wrong rider.
+          Check the rider&apos;s name, photo and motorcycle registration shown in the app before you set off, and confirm
+          the agreed price. There is no pickup code: the trip starts when the rider confirms you are on board.
         </p>
         <p>
           Wear a helmet where one is provided, refuse an intoxicated or reckless rider, and report safety issues

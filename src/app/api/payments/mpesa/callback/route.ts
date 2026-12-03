@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { failMpesaPayment, settleMpesaPayment } from "@/lib/payments";
+import {
+  failCommissionPayment,
+  failMpesaPayment,
+  settleCommissionPayment,
+  settleMpesaPayment,
+} from "@/lib/payments";
 import { MPESA_RESULT_CODES, parseStkCallback, verifyCallbackSource } from "@/lib/mpesa";
 import { logAudit } from "@/lib/audit";
 
@@ -51,14 +56,35 @@ export async function POST(request: Request) {
         raw: payload,
       });
 
+      // A checkout id can belong to a ride fare or to a rider's commission.
       if (!result.ok) {
-        return NextResponse.json({ ResultCode: 1, ResultDesc: result.message }, { status: 404 });
+        const commission = await settleCommissionPayment({
+          checkoutRequestId: parsed.checkoutRequestId,
+          receipt: parsed.receipt,
+          amount: parsed.amount,
+          phone: parsed.phone,
+          resultDesc: parsed.resultDesc,
+          raw: payload,
+        });
+        if (!commission.ok) {
+          return NextResponse.json({ ResultCode: 1, ResultDesc: commission.message }, { status: 404 });
+        }
       }
     } else {
+      const description =
+        parsed.resultDesc || MPESA_RESULT_CODES[parsed.resultCode] || "Payment failed";
+
       await failMpesaPayment({
         checkoutRequestId: parsed.checkoutRequestId,
         resultCode: parsed.resultCode,
-        resultDesc: parsed.resultDesc || MPESA_RESULT_CODES[parsed.resultCode] || "Payment failed",
+        resultDesc: description,
+        raw: payload,
+      });
+      // Harmless when the reference is a ride payment: no commission row matches.
+      await failCommissionPayment({
+        checkoutRequestId: parsed.checkoutRequestId,
+        resultCode: parsed.resultCode,
+        resultDesc: description,
         raw: payload,
       });
     }

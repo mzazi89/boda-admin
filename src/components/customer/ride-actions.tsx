@@ -10,7 +10,6 @@ import {
   confirmCompletionAction,
   payWithMpesaAction,
   rateRideAction,
-  refreshPickupCodeAction,
   simulatePaymentAction,
 } from "@/actions/booking.actions";
 import type { ActionState } from "@/actions/types";
@@ -234,39 +233,6 @@ export function RatingForm({ bookingId, riderName }: { bookingId: string; riderN
         Submit rating
       </Button>
     </form>
-  );
-}
-
-export function PickupCodeCard({ code, bookingId }: { code: string; bookingId: string }) {
-  const [value, setValue] = useState(code);
-  const [pending, startTransition] = useTransition();
-
-  return (
-    <div className="rounded-2xl border border-electric-200 bg-electric-50 p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-electric-700">Pickup code</p>
-      <div className="mt-1.5 flex items-center justify-between gap-3">
-        <p className="font-display text-3xl font-extrabold tracking-[0.3em] tabular text-electric-900">{value}</p>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              const result = await refreshPickupCodeAction(bookingId);
-              if (result.code) {
-                setValue(result.code);
-                toast.success("New code generated");
-              }
-            })
-          }
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5", pending && "animate-spin")} /> New
-        </Button>
-      </div>
-      <p className="mt-1 text-[11px] leading-relaxed text-electric-800/70">
-        Share this only with your rider. The rider enters it to start the trip.
-      </p>
-    </div>
   );
 }
 

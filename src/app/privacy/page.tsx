@@ -21,7 +21,7 @@ export default async function PrivacyPage() {
         </p>
         <p>
           <strong>Rides:</strong> the pickup and destination text you type, optional instructions, ride type, agreed
-          price, payment method, status timestamps, pickup code and ratings.
+          price, payment method, status timestamps and ratings.
         </p>
         <p>
           <strong>Payments:</strong> method, amount, M-Pesa receipt number and result description. We never see or store
@@ -47,7 +47,7 @@ export default async function PrivacyPage() {
       <LegalSection heading="3. Why we use it">
         <p>
           To create and manage your account; to match your request with riders and let them quote a price; to process
-          cash and M-Pesa payments and issue receipts; to keep riders and passengers safe through the pickup code and
+          cash and M-Pesa payments and issue receipts; to keep riders and passengers safe through verified rider documents and
           ratings; to prevent fraud and abuse; to meet tax, accounting and legal obligations; and to answer support
           requests.
         </p>
@@ -72,8 +72,8 @@ export default async function PrivacyPage() {
 
       <LegalSection heading="6. How we protect it">
         <p>
-          Passwords are hashed with bcrypt, sessions use signed HTTP-only cookies, pickup codes are stored hashed with a
-          separate encrypted copy, and every financial or administrative action is written to an audit log. Access is
+          Passwords are hashed with bcrypt, sessions use signed HTTP-only cookies, and every financial or administrative action is
+          written to an audit log. Access is
           limited by role. If a breach affects your data, we will notify you and the Office of the Data Protection
           Commissioner as required.
         </p>

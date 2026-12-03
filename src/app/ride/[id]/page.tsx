@@ -3,12 +3,9 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { Bike, MapPin, Navigation, Phone, Star } from "lucide-react";
 
-import { db } from "@/lib/db";
-import { rideOtp } from "@/lib/db/schema";
 import { verifyGuestToken } from "@/lib/guest";
 import { getRideDetail, listBookingQuotes } from "@/lib/bookings/queries";
 import { getSettings } from "@/lib/settings";
-import { readPickupCode } from "@/lib/bookings/engine";
 import { STATUS_META, type BookingStatus } from "@/lib/bookings/status";
 import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { QuoteList } from "@/components/customer/quote-list";
@@ -37,14 +34,11 @@ export default async function GuestRidePage({
   const ride = await getRideDetail(id);
   if (!ride) notFound();
 
-  const [otp] = await db.select({ codeCipher: rideOtp.codeCipher }).from(rideOtp).where(eq(rideOtp.bookingId, id)).limit(1);
   const [quotes, settings] = await Promise.all([
     ride.status === "SEARCHING" ? listBookingQuotes(id) : Promise.resolve([]),
     getSettings(),
   ]);
-  const code = readPickupCode(otp?.codeCipher);
   const stepIndex = STEPS.indexOf(ride.status);
-  const showCode = ["RIDER_ASSIGNED", "RIDER_ARRIVING", "RIDER_ARRIVED"].includes(ride.status) && code;
   const cancelled = ride.status === "CANCELLED";
 
   return (
@@ -86,13 +80,6 @@ export default async function GuestRidePage({
         ) : null}
 
         {ride.status === "SEARCHING" ? <QuoteList quotes={quotes} token={k} /> : null}
-
-        {showCode ? (
-          <div className="rounded-2xl border border-electric-200 bg-electric-50 p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-electric-700">Give this to the rider</p>
-            <p className="mt-1 font-display text-4xl font-extrabold tracking-[0.35em] tabular text-electric-900">{code}</p>
-          </div>
-        ) : null}
 
         {ride.rider ? (
           <div className="rounded-2xl border border-ink-100 bg-white p-4">

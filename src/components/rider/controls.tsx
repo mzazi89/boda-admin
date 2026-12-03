@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, MapPin, Navigation, Phone, X } from "lucide-react";
+import { Check, Loader2, MapPin, Navigation, Phone, Play, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -172,7 +172,6 @@ export function TripControls({
   customerPhone: string;
   customerName: string;
 }) {
-  const [otpState, otpAction] = useActionState(startTripAction, initial);
   const [completeState, completeAction] = useActionState(completeTripAction, initial);
   const [cancelState, cancelAction] = useActionState(riderCancelAction, initial);
   const [pending, startTransition] = useTransition();
@@ -216,24 +215,13 @@ export function TripControls({
       ) : null}
 
       {status === "RIDER_ARRIVED" ? (
-        <form action={otpAction} className="space-y-2 rounded-2xl border border-electric-200 bg-electric-50 p-4">
-          <input type="hidden" name="bookingId" value={bookingId} />
-          <Label htmlFor="code" className="text-electric-900">Enter the customer&apos;s 4-digit pickup code</Label>
-          <FormError message={otpState.error} />
-          <div className="flex gap-2">
-            <Input
-              id="code"
-              name="code"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="0000"
-              className="h-12 text-center font-display text-xl tracking-[0.5em] tabular"
-              required
-            />
-            <Button type="submit" className="h-12" variant="electric">Start trip</Button>
-          </div>
-          <p className="text-[11px] text-electric-800/70">Never start a trip without verifying the code.</p>
-        </form>
+        <div className="space-y-2 rounded-2xl border border-electric-200 bg-electric-50 p-4">
+          <p className="text-[12px] font-semibold text-electric-900">Customer on board?</p>
+          <p className="text-[11px] text-electric-800/70">Confirm their name, then start the trip.</p>
+          <Button className="w-full" variant="electric" disabled={pending} onClick={() => run(() => startTripAction(bookingId))}>
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Start trip
+          </Button>
+        </div>
       ) : null}
 
       {status === "TRIP_STARTED" ? (

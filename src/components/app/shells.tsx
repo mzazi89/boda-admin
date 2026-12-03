@@ -4,6 +4,7 @@ import { Bike, Phone } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { UserMenu } from "@/components/app/user-menu";
 import { NotificationBell, PulseRefresher } from "@/components/app/realtime";
+import { RingController } from "@/components/shared/ring";
 import { customerNav, riderNav } from "@/components/app/nav-config";
 import { cn } from "@/lib/utils";
 import { unreadCount } from "@/lib/notifications";
@@ -23,6 +24,7 @@ export async function CustomerShell({
   return (
     <div className="flex min-h-dvh flex-col bg-ink-50/50">
       <PulseRefresher />
+      <RingController role="customer" />
       <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">
@@ -78,6 +80,7 @@ export async function RiderShell({
   return (
     <div className="flex min-h-dvh flex-col bg-ink-50/60">
       <PulseRefresher />
+      <RingController role="rider" />
       <header className="sticky top-0 z-40 bg-ink-950 text-white">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-3">

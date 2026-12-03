@@ -20,7 +20,6 @@ import {
   confirmTripCompletion,
   createBooking,
   rateBooking,
-  regeneratePickupCode,
 } from "@/lib/bookings/engine";
 import { stkPush, isDarajaConfigured } from "@/lib/mpesa";
 import { settleMpesaPayment } from "@/lib/payments";
@@ -158,16 +157,6 @@ export async function rateRideAction(
   }
 }
 
-export async function refreshPickupCodeAction(bookingId: string): Promise<ActionState & { code?: string }> {
-  const session = await requireCustomer();
-  try {
-    const code = await regeneratePickupCode(bookingId, session.user.id);
-    revalidatePath(`/app/rides/${bookingId}`);
-    return { ok: true, success: "New pickup code generated.", code };
-  } catch (error) {
-    return handleError(error);
-  }
-}
 
 export async function submitComplaintAction(
   _prev: ActionState,

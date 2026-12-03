@@ -2,6 +2,7 @@ import { requireRider } from "@/lib/auth/session";
 import { getRiderStats, listRiderTransactions, listRiderWithdrawals } from "@/lib/bookings/queries";
 import { getSettings } from "@/lib/settings";
 import { DataRow, PageHeader, SectionCard, StatCard } from "@/components/app/primitives";
+import { PayCommission } from "@/components/rider/pay-commission";
 import { WithdrawForm } from "@/components/rider/forms";
 import { WITHDRAWAL_STATUS_META } from "@/lib/bookings/status";
 import { formatKES } from "@/lib/money";
@@ -41,6 +42,10 @@ export default async function RiderEarningsPage() {
         <div className="mt-3 border-t border-ink-100 pt-3">
           <WithdrawForm available={stats.wallet?.availableBalance ?? "0"} phone={session.user.phone} />
         </div>
+      </SectionCard>
+
+      <SectionCard title="Pay commission" description="Clear your unpaid balance with M-Pesa">
+        <PayCommission outstanding={stats.wallet?.outstandingCommission ?? "0"} phone={session.user.phone} />
       </SectionCard>
 
       <SectionCard title="Withdrawal requests" bodyClassName="p-0 sm:p-0">

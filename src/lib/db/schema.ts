@@ -452,6 +452,37 @@ export const payments = pgTable(
   ],
 );
 
+
+/**
+ * M-Pesa payments a rider makes to clear unpaid commission.
+ * Kept separate from ride payments because there is no booking behind them.
+ */
+export const commissionPayments = pgTable(
+  "commission_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    riderId: uuid("rider_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    phone: varchar("phone", { length: 20 }),
+    status: paymentStatusEnum("status").notNull().default("PENDING"),
+    merchantRequestId: varchar("merchant_request_id", { length: 80 }),
+    checkoutRequestId: varchar("checkout_request_id", { length: 80 }),
+    mpesaReceipt: varchar("mpesa_receipt", { length: 40 }),
+    resultCode: integer("result_code"),
+    resultDesc: text("result_desc"),
+    rawCallback: jsonb("raw_callback"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("commission_payments_checkout_unique").on(t.checkoutRequestId),
+    index("commission_payments_rider_idx").on(t.riderId, t.status),
+  ],
+);
+
 export const transactions = pgTable(
   "transactions",
   {

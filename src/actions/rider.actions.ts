@@ -13,6 +13,7 @@ import {
   withdrawals,
 } from "@/lib/db/schema";
 import { requireRider } from "@/lib/auth/session";
+import { payRiderCommission } from "@/lib/commission";
 import { POLICIES, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { fieldErrors, quoteSchema, riderCancelSchema, riderCompleteSchema, riderOtpSchema, riderProfileSchema, withdrawalRequestSchema } from "@/lib/validation";
 import {
@@ -25,7 +26,7 @@ import {
   rateBooking,
   rejectBooking,
   riderCancelBooking,
-  startTripWithOtp,
+  startTrip,
 } from "@/lib/bookings/engine";
 import { notify, notifyStaff } from "@/lib/notifications";
 import { logAudit } from "@/lib/audit";
@@ -169,27 +170,20 @@ export async function markArrivedAction(bookingId: string): Promise<ActionState>
   try {
     await markRiderArrived(bookingId, session.user.id);
     revalidatePath(`/rider/rides/${bookingId}`);
-    return { ok: true, success: "Marked as arrived. Ask the customer for their 4-digit code." };
+    return { ok: true, success: "Marked as arrived. Start the trip when the customer is aboard." };
   } catch (error) {
     return handleError(error);
   }
 }
 
-export async function startTripAction(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function startTripAction(bookingId: string): Promise<ActionState> {
   const session = await requireRider();
-  const guard = rateLimit(`otp:${session.user.id}`, POLICIES.otp.limit, POLICIES.otp.windowMs);
-  if (!guard.ok) return { error: rateLimitMessage(guard) };
-
-  const parsed = riderOtpSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
 
   try {
-    await startTripWithOtp(parsed.data.bookingId, session.user.id, parsed.data.code);
-    revalidatePath(`/rider/rides/${parsed.data.bookingId}`);
-    return { ok: true, success: "Code verified. Trip started — ride safe!" };
+    await startTrip(bookingId, session.user.id);
+    revalidatePath(`/rider/rides/${bookingId}`);
+    revalidatePath("/rider");
+    return { ok: true, success: "Trip started — ride safe!" };
   } catch (error) {
     return handleError(error);
   }
@@ -509,4 +503,21 @@ export async function riderBalanceSummary(riderId: string) {
     lifetime: wallet?.lifetimeEarnings ?? "0",
     withdrawable: Math.max(0, toMoney(wallet?.availableBalance ?? "0")),
   };
+}
+
+/**
+ * Starts an M-Pesa STK push so the rider can clear unpaid commission in-app.
+ * The wallet is only reduced when Daraja confirms the payment.
+ */
+export async function payCommissionAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireRider();
+  const guard = rateLimit(`commission:${session.user.id}`, 5, 10 * 60_000);
+  if (!guard.ok) return { error: rateLimitMessage(guard) };
+
+  const phone = String(formData.get("phone") ?? session.user.phone);
+
+  return payRiderCommission({ riderId: session.user.id, phone });
 }

@@ -3,11 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, MapPin, Navigation, Star } from "lucide-react";
 import { eq } from "drizzle-orm";
 
-import { db } from "@/lib/db";
-import { rideOtp } from "@/lib/db/schema";
 import { requireCustomer } from "@/lib/auth/session";
 import { getRideDetail, listBookingQuotes } from "@/lib/bookings/queries";
-import { readPickupCode } from "@/lib/bookings/engine";
 import { getSettings } from "@/lib/settings";
 import { STATUS_META, PAYMENT_METHOD_LABEL } from "@/lib/bookings/status";
 import { formatKES, formatKenyanPhone } from "@/lib/money";
@@ -21,7 +18,6 @@ import {
   CancelRideDialog,
   ConfirmCompletionButton,
   PaymentPanel,
-  PickupCodeCard,
   RatingForm,
 } from "@/components/customer/ride-actions";
 
@@ -34,17 +30,12 @@ export default async function RideDetailPage({ params }: { params: Promise<{ id:
   const ride = await getRideDetail(id);
   if (!ride || ride.customerId !== session.user.id) notFound();
 
-  const [settings, otpRow] = await Promise.all([
-    getSettings(),
-    db.select({ codeCipher: rideOtp.codeCipher }).from(rideOtp).where(eq(rideOtp.bookingId, id)).limit(1),
-  ]);
+  const settings = await getSettings();
 
   const quotes = ride.status === "SEARCHING" ? await listBookingQuotes(id) : [];
-  const code = readPickupCode(otpRow[0]?.codeCipher);
   const stepIndex = STEPS.indexOf(ride.status as (typeof STEPS)[number]);
   const active = ride.status !== "TRIP_COMPLETED" && ride.status !== "CANCELLED";
   const cancelled = ride.status === "CANCELLED";
-  const showCode = ["RIDER_ASSIGNED", "RIDER_ARRIVING", "RIDER_ARRIVED"].includes(ride.status) && code;
   const fare = ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare;
   const paid = ride.payment?.status === "PAID";
   const simulated = process.env.NODE_ENV !== "production" || !process.env.DARAJA_CONSUMER_KEY;
@@ -74,8 +65,6 @@ export default async function RideDetailPage({ params }: { params: Promise<{ id:
       ) : null}
 
       {ride.status === "SEARCHING" ? <QuoteList quotes={quotes} /> : null}
-
-      {showCode ? <PickupCodeCard code={code!} bookingId={ride.id} /> : null}
 
       {ride.rider ? (
         <div className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-white p-3.5 shadow-soft">

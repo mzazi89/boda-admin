@@ -3,10 +3,10 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { bookings, payments, riderWallets, transactions, users } from "@/lib/db/schema";
+import { bookings, commissionPayments, payments, riderWallets, transactions, users } from "@/lib/db/schema";
 import { notify, notifyStaff } from "@/lib/notifications";
 import { logAudit } from "@/lib/audit";
-import { money } from "@/lib/money";
+import { money, toCents } from "@/lib/money";
 
 export interface SettleInput {
   checkoutRequestId?: string;
@@ -323,3 +323,126 @@ export async function pendingPaymentNotice(bookingId: string) {
 }
 
 export { notifyStaff };
+
+/* -------------------------------------------------------------------------- */
+/*                        Rider commission paid via M-Pesa                     */
+/* -------------------------------------------------------------------------- */
+
+export interface CommissionSettleResult {
+  ok: boolean;
+  alreadySettled?: boolean;
+  riderId?: string;
+  message: string;
+}
+
+/**
+ * Clears unpaid commission after an STK push succeeds. Idempotent: Daraja retries
+ * the callback, so a PAID row short-circuits and the wallet debit only happens once.
+ */
+export async function settleCommissionPayment(input: {
+  checkoutRequestId: string;
+  receipt?: string | null;
+  amount?: number | string | null;
+  phone?: string | null;
+  raw?: unknown;
+  resultDesc?: string;
+}): Promise<CommissionSettleResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(commissionPayments)
+      .where(eq(commissionPayments.checkoutRequestId, input.checkoutRequestId))
+      .for("update");
+
+    if (!row) return { ok: false, message: "No commission payment for this reference" };
+    if (row.status === "PAID") {
+      return { ok: true, alreadySettled: true, riderId: row.riderId, message: "Commission already settled" };
+    }
+
+    const paid = money(input.amount ?? row.amount);
+
+    await tx
+      .update(commissionPayments)
+      .set({
+        status: "PAID",
+        amount: paid,
+        mpesaReceipt: input.receipt ?? row.mpesaReceipt,
+        phone: input.phone ?? row.phone,
+        resultCode: 0,
+        resultDesc: input.resultDesc ?? "Commission paid",
+        paidAt: new Date(),
+        rawCallback: (input.raw as Record<string, unknown>) ?? row.rawCallback,
+        updatedAt: new Date(),
+      })
+      .where(eq(commissionPayments.id, row.id));
+
+    const [wallet] = await tx
+      .select()
+      .from(riderWallets)
+      .where(eq(riderWallets.riderId, row.riderId))
+      .for("update");
+
+    const outstanding = money(wallet?.outstandingCommission ?? 0);
+    // STK charges whole shillings, so any shilling over the debt stays in the wallet.
+    const overpayCents = Math.max(toCents(paid) - toCents(outstanding), 0);
+
+    await tx
+      .update(riderWallets)
+      .set({
+        outstandingCommission: sql`greatest(${riderWallets.outstandingCommission} - ${paid}::numeric, 0)`,
+        availableBalance: sql`${riderWallets.availableBalance} + ${(overpayCents / 100).toFixed(2)}::numeric`,
+        updatedAt: new Date(),
+      })
+      .where(eq(riderWallets.riderId, row.riderId));
+
+    await tx.insert(transactions).values({
+      userId: row.riderId,
+      type: "ADJUSTMENT",
+      direction: "CREDIT",
+      amount: paid,
+      description: `Commission paid by M-Pesa${input.receipt ? ` (${input.receipt})` : ""}`,
+      reference: input.receipt ?? row.checkoutRequestId ?? undefined,
+    });
+
+    await notify(
+      {
+        userId: row.riderId,
+        title: "Commission paid",
+        body: `${paid} KES received. Balance owed is now ${Math.max(Number(outstanding) - Number(paid), 0).toFixed(2)} KES.`,
+        type: "PAYMENT",
+        href: "/rider/earnings",
+      },
+      tx,
+    );
+
+    await logAudit({
+      actorId: row.riderId,
+      actorRole: "RIDER",
+      action: "COMMISSION_PAID_MPESA",
+      entityType: "rider_wallet",
+      entityId: row.riderId,
+      description: `Rider paid ${paid} KES commission by M-Pesa`,
+      metadata: { amount: paid, receipt: input.receipt ?? null },
+    });
+
+    return { ok: true, riderId: row.riderId, message: "Commission settled" };
+  });
+}
+
+export async function failCommissionPayment(input: {
+  checkoutRequestId: string;
+  resultCode: number;
+  resultDesc?: string;
+  raw?: unknown;
+}) {
+  await db
+    .update(commissionPayments)
+    .set({
+      status: "FAILED",
+      resultCode: input.resultCode,
+      resultDesc: input.resultDesc ?? "Failed",
+      rawCallback: (input.raw as Record<string, unknown>) ?? null,
+      updatedAt: new Date(),
+    })
+    .where(eq(commissionPayments.checkoutRequestId, input.checkoutRequestId));
+}

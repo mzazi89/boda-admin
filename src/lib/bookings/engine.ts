@@ -87,6 +87,45 @@ export interface CreateBookingResult {
   ridersNotified: number;
 }
 
+/**
+ * Undoes commission that was earned when a rider accepted a ride that is now
+ * cancelled before it started. Cash owes were added to the wallet, so they are
+ * taken back and a reversal transaction is written for the audit trail.
+ */
+async function reverseCommission(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  booking: { id: string; bookingCode: string; riderId: string | null; paymentMethod: string; commissionAmount: string | null },
+) {
+  if (!booking.riderId || !booking.commissionAmount) return;
+  const commission = money(booking.commissionAmount);
+  if (toCents(commission) <= 0) return;
+
+  if (booking.paymentMethod === "CASH") {
+    await tx
+      .update(riderWallets)
+      .set({
+        outstandingCommission: sql`greatest(${riderWallets.outstandingCommission} - ${commission}::numeric, 0)`,
+        updatedAt: new Date(),
+      })
+      .where(eq(riderWallets.riderId, booking.riderId));
+  }
+
+  await tx.insert(transactions).values({
+    userId: booking.riderId,
+    bookingId: booking.id,
+    type: "PLATFORM_COMMISSION",
+    direction: "CREDIT",
+    amount: commission,
+    description: `Commission reversed — ${booking.bookingCode} cancelled`,
+    reference: booking.bookingCode,
+  });
+
+  await tx
+    .update(bookings)
+    .set({ commissionAmount: "0", riderEarnings: "0", updatedAt: new Date() })
+    .where(eq(bookings.id, booking.id));
+}
+
 export async function createBooking(input: CreateBookingInput): Promise<CreateBookingResult> {
   const settings = await getSettings({ fresh: true });
 
@@ -151,12 +190,6 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
       .returning();
 
     const code = newPickupCode();
-    await tx.insert(rideOtp).values({
-      bookingId: booking.id,
-      codeHash: hashPickupCode(booking.id, code),
-      codeCipher: encryptSecret(code),
-      expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
-    });
 
     await tx.insert(bookingStatusHistory).values({
       bookingId: booking.id,
@@ -388,6 +421,8 @@ export async function createQuote(input: CreateQuoteInput) {
 
 /** Customer accepts a rider price. One winner, enforced by row locks. */
 export async function acceptQuote(quoteId: string, customerId: string) {
+  const settings = await getSettings({ fresh: true });
+
   return db.transaction(async (tx) => {
     const [quote] = await tx
       .select()
@@ -438,6 +473,40 @@ export async function acceptQuote(quoteId: string, customerId: string) {
       .returning();
 
     if (!assigned) throw new BookingError("Another price was accepted first.", "ALREADY_TAKEN");
+
+    // Commission is earned the moment the rider takes the ride, not on completion.
+    const split = splitCommission(quote.amount, settings.commissionType, settings.commissionValue);
+
+    await tx
+      .update(bookings)
+      .set({ commissionAmount: split.commissionAmount, riderEarnings: split.riderEarnings, updatedAt: new Date() })
+      .where(eq(bookings.id, booking.id));
+
+    await tx.insert(riderWallets).values({ riderId: quote.riderId }).onConflictDoNothing();
+
+    if (booking.paymentMethod === "CASH") {
+      // The rider will hold the cash, so they owe the platform commission now.
+      await tx
+        .update(riderWallets)
+        .set({
+          outstandingCommission: sql`${riderWallets.outstandingCommission} + ${split.commissionAmount}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(eq(riderWallets.riderId, quote.riderId));
+    }
+
+    await tx.insert(transactions).values({
+      userId: quote.riderId,
+      bookingId: booking.id,
+      type: "PLATFORM_COMMISSION",
+      direction: booking.paymentMethod === "CASH" ? "DEBIT" : "CREDIT",
+      amount: split.commissionAmount,
+      description:
+        booking.paymentMethod === "CASH"
+          ? `Commission owed on ${booking.bookingCode} (earned on accept)`
+          : `Commission retained on ${booking.bookingCode} (earned on accept)`,
+      reference: booking.bookingCode,
+    });
 
     await tx
       .update(bookingQuotes)
@@ -877,7 +946,11 @@ export async function markRiderArrived(bookingId: string, riderId: string) {
   });
 }
 
-export async function startTripWithOtp(bookingId: string, riderId: string, code: string) {
+/**
+ * Starts the trip. The old 4-digit pickup code was removed at the owner's
+ * request, so the rider simply taps "Start trip" once the customer is aboard.
+ */
+export async function startTrip(bookingId: string, riderId: string) {
   return db.transaction(async (tx) => {
     const booking = await lockBookingForRider(tx, bookingId, riderId);
 
@@ -887,46 +960,17 @@ export async function startTripWithOtp(bookingId: string, riderId: string, code:
     if (booking.status === "TRIP_COMPLETED" || booking.status === "CANCELLED") {
       throw new BookingError("This ride is already closed.", "CLOSED");
     }
-
-    const [otp] = await tx
-      .select()
-      .from(rideOtp)
-      .where(eq(rideOtp.bookingId, bookingId))
-      .for("update");
-
-    if (!otp) throw new BookingError("Pickup code missing for this ride.", "NO_OTP");
-    if (otp.verifiedAt) throw new BookingError("Pickup code already used.", "OTP_USED");
-    if (otp.expiresAt.getTime() < Date.now()) {
-      throw new BookingError("The pickup code expired. Ask the customer to refresh it.", "OTP_EXPIRED");
+    if (booking.status === "RIDER_ASSIGNED" || booking.status === "SEARCHING") {
+      throw new BookingError("Mark yourself arrived before starting the trip.", "NOT_ARRIVED");
     }
-    if (otp.attempts >= 5) {
-      throw new BookingError("Too many incorrect attempts. Contact support.", "OTP_LOCKED");
-    }
-
-    const expected = hashPickupCode(bookingId, code);
-    if (expected !== otp.codeHash) {
-      await tx
-        .update(rideOtp)
-        .set({ attempts: otp.attempts + 1 })
-        .where(eq(rideOtp.id, otp.id));
-      throw new BookingError(
-        `Incorrect pickup code. ${4 - otp.attempts} attempt${4 - otp.attempts === 1 ? "" : "s"} left.`,
-        "OTP_INVALID",
-      );
-    }
-
-    await tx
-      .update(rideOtp)
-      .set({ verifiedAt: new Date(), attempts: otp.attempts + 1 })
-      .where(eq(rideOtp.id, otp.id));
 
     const updated = await transition(
       tx,
       bookingId,
       booking.status as BookingStatus,
       "TRIP_STARTED",
-      { startedAt: new Date(), otpVerifiedAt: new Date() },
-      "Pickup code verified — trip started",
+      { startedAt: new Date() },
+      "Trip started by rider",
       riderId,
     );
 
@@ -974,7 +1018,20 @@ export async function completeTrip(
     const fare = booking.agreedFare ?? (finalFareInput && finalFareInput > 0 ? money(finalFareInput) : booking.estimatedFare);
     if (toCents(fare) <= 0) throw new BookingError("Fare must be greater than zero.", "BAD_FARE");
 
-    const split = splitCommission(fare, settings.commissionType, settings.commissionValue);
+    // Commission was already accrued when the price was agreed. Only compute it
+    // here as a fallback for rides assigned without a quote (manual admin assign).
+    const accrued =
+      booking.commissionAmount && Number(booking.commissionAmount) >= 0 && booking.riderEarnings
+        ? {
+            fare: money(fare),
+            commissionAmount: money(booking.commissionAmount),
+            riderEarnings: money(
+              Math.max(toCents(fare) - toCents(booking.commissionAmount), 0) / 100,
+            ),
+          }
+        : splitCommission(fare, settings.commissionType, settings.commissionValue);
+
+    const split = accrued;
 
     const updated = await transition(
       tx,
@@ -1026,38 +1083,26 @@ export async function completeTrip(
         });
       }
 
-      await tx.insert(transactions).values([
-        {
-          userId: booking.customerId,
-          bookingId,
-          type: "RIDE_PAYMENT",
-          direction: "DEBIT",
-          amount: split.fare,
-          description: `Cash fare for ${booking.bookingCode}`,
-          reference: booking.bookingCode,
-        },
-        {
-          userId: riderId,
-          bookingId,
-          type: "PLATFORM_COMMISSION",
-          direction: "DEBIT",
-          amount: split.commissionAmount,
-          description: `Commission owed on cash ride ${booking.bookingCode}`,
-          reference: booking.bookingCode,
-        },
-      ]);
+      await tx.insert(transactions).values({
+        userId: booking.customerId,
+        bookingId,
+        type: "RIDE_PAYMENT",
+        direction: "DEBIT",
+        amount: split.fare,
+        description: `Cash fare for ${booking.bookingCode}`,
+        reference: booking.bookingCode,
+      });
 
       await tx
         .insert(riderWallets)
         .values({ riderId, availableBalance: "0", lifetimeEarnings: "0" })
         .onConflictDoNothing();
 
-      // Cash goes straight to the rider, so nothing is credited to the wallet —
-      // only the 1% platform commission is tracked as money the rider owes.
+      // Cash goes straight to the rider. Commission was already booked on accept,
+      // so completion only records the lifetime earning.
       await tx
         .update(riderWallets)
         .set({
-          outstandingCommission: sql`${riderWallets.outstandingCommission} + ${split.commissionAmount}::numeric`,
           lifetimeEarnings: sql`${riderWallets.lifetimeEarnings} + ${split.fare}::numeric`,
           updatedAt: new Date(),
         })
@@ -1181,6 +1226,8 @@ export async function riderCancelBooking(
       riderId,
     );
 
+    await reverseCommission(tx, booking);
+
     await tx
       .update(riderProfiles)
       .set({ cancelledTrips: sql`${riderProfiles.cancelledTrips} + 1` })
@@ -1272,6 +1319,8 @@ export async function cancelBookingByCustomer(
     if (updated.length === 0) {
       throw new BookingError("This ride was just updated. Refresh and try again.", "CONFLICT");
     }
+
+    await reverseCommission(tx, booking);
 
     await tx.insert(bookingStatusHistory).values({
       bookingId,
@@ -1497,33 +1546,5 @@ export async function expireStaleOffers(bookingId: string): Promise<void> {
     .where(and(eq(bookingOffers.bookingId, bookingId), eq(bookingOffers.status, "PENDING")));
 }
 
-export async function regeneratePickupCode(bookingId: string, customerId: string): Promise<string> {
-  const [booking] = await db
-    .select({ id: bookings.id, customerId: bookings.customerId, status: bookings.status })
-    .from(bookings)
-    .where(eq(bookings.id, bookingId))
-    .limit(1);
-
-  if (!booking || booking.customerId !== customerId) {
-    throw new BookingError("Ride not found", "NOT_FOUND");
-  }
-  if (booking.status === "TRIP_STARTED" || booking.status === "TRIP_COMPLETED") {
-    throw new BookingError("The pickup code is locked once the trip starts.", "LOCKED");
-  }
-
-  const code = newPickupCode();
-  await db
-    .update(rideOtp)
-    .set({
-      attempts: 0,
-      verifiedAt: null,
-      codeHash: hashPickupCode(bookingId, code),
-      codeCipher: encryptSecret(code),
-      expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
-    })
-    .where(eq(rideOtp.bookingId, bookingId));
-
-  return code;
-}
 
 

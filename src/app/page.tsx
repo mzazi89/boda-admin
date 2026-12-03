@@ -9,7 +9,6 @@ import { getSettings, operatingHoursLabel } from "@/lib/settings";
 import { getSession } from "@/lib/auth/session";
 import { PORTAL, PORTAL_URLS, portalOf, wrongPortalMessage } from "@/lib/portal";
 import { PortalEntry } from "@/components/portal/portal-entry";
-import { formatKES } from "@/lib/money";
 import { SITE } from "@/lib/site";
 
 export default async function LandingPage() {
@@ -62,26 +61,13 @@ export default async function LandingPage() {
             Book a boda. <span className="text-electric-600">No map, no haggling.</span>
           </h1>
           <p className="mt-3 max-w-md text-[14px] leading-relaxed text-ink-500">
-            Type your pickup and destination. Riders send their price, you agree it, then share a 4-digit code. Cash to the rider, or M-Pesa in-app.
+            Type your pickup and destination. Riders send their price, you agree it, and ride. Cash to the rider, or M-Pesa in-app.
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             <Button asChild size="lg" variant="electric"><Link href="/book">Request a ride <ArrowRight className="h-4 w-4" /></Link></Button>
             <Button asChild size="lg" variant="outline"><Link href="/register/rider">Earn as a rider</Link></Button>
           </div>
           <p className="mt-3 text-[11.5px] text-ink-400">No account needed to book · Open {operatingHoursLabel(settings)}</p>
-        </section>
-
-        <section className="grid grid-cols-3 gap-3 border-t border-ink-100 py-6">
-          {[
-            { label: "Guide base", value: formatKES(settings.baseFare) },
-            { label: "Guide per km", value: formatKES(settings.perKmFare) },
-            { label: "Minimum", value: formatKES(settings.minimumFare) },
-          ].map((item) => (
-            <div key={item.label}>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-400">{item.label}</p>
-              <p className="mt-1 font-display text-lg font-bold tabular text-ink-950">{item.value}</p>
-            </div>
-          ))}
         </section>
 
         <section className="grid gap-2 border-t border-ink-100 py-6 sm:grid-cols-3">
