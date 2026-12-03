@@ -12,3 +12,6 @@ next-env.d.ts
 .vercel
 npm-debug.log*
 .env*
+
+# Local database snapshots (never commit customer data)
+backups/

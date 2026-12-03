@@ -311,10 +311,10 @@ export async function getRiderStats(riderId: string) {
 
   const [totals] = await db
     .select({
-      todayEarnings: sql<string>`coalesce(sum(${bookings.riderEarnings}) filter (where ${bookings.completedAt} >= ${dayStart}), 0)::text`,
-      weekEarnings: sql<string>`coalesce(sum(${bookings.riderEarnings}) filter (where ${bookings.completedAt} >= ${weekStart}), 0)::text`,
-      monthEarnings: sql<string>`coalesce(sum(${bookings.riderEarnings}) filter (where ${bookings.completedAt} >= ${monthStart}), 0)::text`,
-      todayTrips: sql<number>`count(*) filter (where ${bookings.completedAt} >= ${dayStart})::int`,
+      todayEarnings: sql<string>`coalesce(sum(${bookings.riderEarnings}) filter (where ${bookings.completedAt} >= ${dayStart.toISOString()}::timestamptz), 0)::text`,
+      weekEarnings: sql<string>`coalesce(sum(${bookings.riderEarnings}) filter (where ${bookings.completedAt} >= ${weekStart.toISOString()}::timestamptz), 0)::text`,
+      monthEarnings: sql<string>`coalesce(sum(${bookings.riderEarnings}) filter (where ${bookings.completedAt} >= ${monthStart.toISOString()}::timestamptz), 0)::text`,
+      todayTrips: sql<number>`count(*) filter (where ${bookings.completedAt} >= ${dayStart.toISOString()}::timestamptz)::int`,
       totalTrips: sql<number>`count(*)::int`,
       cancelled: sql<number>`count(*) filter (where ${bookings.status} = 'CANCELLED')::int`,
       gross: sql<string>`coalesce(sum(${bookings.finalFare}), 0)::text`,

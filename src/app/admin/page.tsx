@@ -54,6 +54,11 @@ export default async function AdminOverview() {
           <GrowthChart data={o.growth} />
         </SectionCard>
         <SectionCard title="Top riders" description="Earnings and ratings">
+          {o.topRiders.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-ink-200 bg-ink-50/40 px-4 py-6 text-center text-[11.5px] text-ink-500">
+              No rider has completed a trip yet.
+            </p>
+          ) : null}
           <ul className="space-y-2">
             {o.topRiders.map((rider, index) => (
               <li key={rider.id} className="flex items-center gap-2.5">

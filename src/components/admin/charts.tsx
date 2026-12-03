@@ -24,8 +24,26 @@ const tooltipStyle = {
   boxShadow: "0 12px 32px -16px rgba(11,13,18,0.25)",
 };
 
+function NoData({ label }: { label: string }) {
+  return (
+    <div className="flex h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-ink-200 bg-ink-50/40 px-4 text-center">
+      <p className="text-[12px] font-semibold text-ink-600">{label}</p>
+      <p className="mt-0.5 text-[10.5px] leading-relaxed text-ink-400">
+        Real numbers appear here as soon as rides start coming in.
+      </p>
+    </div>
+  );
+}
+
+function isFlat(...series: number[][]) {
+  return series.every((values) => values.every((value) => !value));
+}
+
 export function BookingsChart({ data }: { data: Array<{ day: string; bookings: number; revenue: string }> }) {
   const shaped = data.map((d) => ({ ...d, label: d.day.slice(5), revenue: Number(d.revenue) }));
+  if (!shaped.length || isFlat(shaped.map((d) => d.bookings), shaped.map((d) => d.revenue))) {
+    return <NoData label="No bookings yet" />;
+  }
   return (
     <ResponsiveContainer width="100%" height={220}>
       <AreaChart data={shaped} margin={{ left: -18, right: 8, top: 8 }}>
@@ -47,6 +65,9 @@ export function BookingsChart({ data }: { data: Array<{ day: string; bookings: n
 
 export function RevenueChart({ data }: { data: Array<{ month: string; revenue: string; commission: string }> }) {
   const shaped = data.map((d) => ({ month: d.month, revenue: Number(d.revenue), commission: Number(d.commission) }));
+  if (!shaped.length || isFlat(shaped.map((d) => d.revenue), shaped.map((d) => d.commission))) {
+    return <NoData label="No revenue yet" />;
+  }
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={shaped} margin={{ left: -18, right: 8, top: 8 }}>
@@ -62,6 +83,9 @@ export function RevenueChart({ data }: { data: Array<{ month: string; revenue: s
 }
 
 export function GrowthChart({ data }: { data: Array<{ month: string; customers: number }> }) {
+  if (!data.length || isFlat(data.map((d) => d.customers))) {
+    return <NoData label="No customer growth yet" />;
+  }
   return (
     <ResponsiveContainer width="100%" height={180}>
       <LineChart data={data} margin={{ left: -18, right: 8, top: 8 }}>
@@ -76,6 +100,9 @@ export function GrowthChart({ data }: { data: Array<{ month: string; customers: 
 }
 
 export function RiderPerformanceChart({ data }: { data: Array<{ name: string; trips: number }> }) {
+  if (!data.length || isFlat(data.map((d) => d.trips))) {
+    return <NoData label="No completed trips yet" />;
+  }
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 12 }}>
