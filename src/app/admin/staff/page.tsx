@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth/session";
 import { PERMISSIONS, ROLE_LABEL, STAFF_STATUS_BADGE } from "@/lib/permissions";
 import { listStaffForAdmin } from "@/lib/admin/queries";
-import { deactivateStaffAction } from "@/actions/admin.actions";
+import { deactivateStaffFormAction } from "@/actions/admin.actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { AddMemberDialog } from "@/components/admin/staff-form";
 import { PageHeader, SectionCard } from "@/components/app/primitives";
@@ -47,10 +47,12 @@ export default async function AdminStaffPage() {
                   {member.status}
                 </span>
                 <ActionForm
-                  action={async () => deactivateStaffAction(member.id)}
+                  action={deactivateStaffFormAction}
                   label={member.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
                   variant="ghost"
-                />
+                >
+                  <input type="hidden" name="userId" value={member.id} />
+                </ActionForm>
               </li>
             ))}
           </ul>

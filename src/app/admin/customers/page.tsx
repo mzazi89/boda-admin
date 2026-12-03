@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import { listCustomersForAdmin } from "@/lib/admin/queries";
-import { reactivateAccountAction, suspendAccountAction } from "@/actions/admin.actions";
+import { reactivateAccountFormAction, suspendAccountAction } from "@/actions/admin.actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { EmptyState, PageHeader } from "@/components/app/primitives";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,9 @@ export default async function AdminCustomersPage({ searchParams }: { searchParam
                     <Input name="reason" placeholder="Reason" className="h-8 w-44" required />
                   </ActionForm>
                 ) : (
-                  <ActionForm action={async () => reactivateAccountAction(customer.id)} label="Reactivate" variant="volt" />
+                  <ActionForm action={reactivateAccountFormAction} label="Reactivate" variant="volt">
+                        <input type="hidden" name="userId" value={customer.id} />
+                      </ActionForm>
                 )}
               </div>
             </div>

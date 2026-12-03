@@ -1137,3 +1137,24 @@ export async function markTransactionsReviewedAction(): Promise<ActionState> {
 export async function noopAction(): Promise<ActionState> {
   return { ok: true };
 }
+
+/* Form-action wrappers: server components cannot pass inline closures to a
+   client component, so each row posts its id as a hidden field instead. */
+
+export async function deactivateStaffFormAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return { error: "Member not found." };
+  return deactivateStaffAction(userId);
+}
+
+export async function reactivateAccountFormAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return { error: "Account not found." };
+  return reactivateAccountAction(userId);
+}
