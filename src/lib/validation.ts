@@ -269,7 +269,7 @@ export const createStaffSchema = z.object({
   phone: phoneSchema,
   email: optionalEmail,
   password: passwordSchema,
-  role: z.enum(["ADMIN", "SUPPORT", "FINANCE"]),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "SUPPORT", "FINANCE"]),
   jobTitle: z.string().trim().max(120).optional(),
   department: z.string().trim().max(120).optional(),
   permissions: z.array(z.string()).default([]),
@@ -277,7 +277,7 @@ export const createStaffSchema = z.object({
 
 export const updateStaffSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(["ADMIN", "SUPPORT", "FINANCE"]),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "SUPPORT", "FINANCE"]),
   jobTitle: z.string().trim().max(120).optional(),
   department: z.string().trim().max(120).optional(),
   permissions: z.array(z.string()).default([]),

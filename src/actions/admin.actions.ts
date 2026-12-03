@@ -796,6 +796,11 @@ export async function createStaffAction(
 
   const data = parsed.data;
 
+  // Only an owner can mint another owner.
+  if (data.role === "SUPER_ADMIN" && session.user.role !== "SUPER_ADMIN") {
+    return { error: "Only the owner can add another owner." };
+  }
+
   try {
     const [existing] = await db
       .select({ id: users.id })
