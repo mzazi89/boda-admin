@@ -291,7 +291,7 @@ async function main() {
       const distance = Number((2 + Math.random() * 12).toFixed(1));
       const fare = estimateFare(
         { baseFare: "50.00", perKmFare: "30.00", minimumFare: "80.00" },
-        "ECONOMY",
+        "ELECTRIC",
         distance,
       );
       const finalFare = money(Number(fare.total) + (Math.random() > 0.7 ? 20 : 0));
@@ -307,7 +307,7 @@ async function main() {
           bookingCode: `BK-${bookingCounter.toString(36).toUpperCase()}`,
           customerId,
           riderId: rider.userId,
-          rideType: "ECONOMY",
+          rideType: "ELECTRIC",
           pickupLocation: route[0],
           destination: route[1],
           instructions: pick(INSTRUCTIONS),
@@ -450,7 +450,7 @@ async function main() {
     .values({
       bookingCode: "BK-SRCH01",
       customerId: customerIds[1],
-      rideType: "ECONOMY",
+      rideType: "ELECTRIC",
       pickupLocation: "Kenyatta Avenue, outside Bata, Nairobi CBD",
       destination: "Westgate Mall, Westlands",
       instructions: "Call when you reach the Bata shop.",
@@ -492,7 +492,7 @@ async function main() {
       bookingCode: "BK-LIVE02",
       customerId: customerIds[2],
       riderId: liveRider.userId,
-      rideType: "COMFORT",
+      rideType: "NORMAL",
       pickupLocation: "Yaya Centre, Argwings Kodhek Road",
       destination: "Junction Mall, Ngong Road",
       instructions: "I am at the main entrance with a blue jacket.",
@@ -531,7 +531,7 @@ async function main() {
       bookingCode: "BK-LIVE03",
       customerId: customerIds[3],
       riderId: approvedRiders[2].userId,
-      rideType: "ECONOMY",
+      rideType: "ELECTRIC",
       pickupLocation: "Kasarani Stadium gate C",
       destination: "Roysambu Stage",
       paymentMethod: "MPESA",
@@ -567,7 +567,7 @@ async function main() {
       bookingCode: "BK-CANC01",
       customerId: customerIds[4],
       riderId: approvedRiders[3].userId,
-      rideType: "ECONOMY",
+      rideType: "ELECTRIC",
       pickupLocation: "Gikomba Market main gate",
       destination: "Kariobangi Roundabout",
       paymentMethod: "CASH",
@@ -583,7 +583,7 @@ async function main() {
     {
       bookingCode: "BK-CANC02",
       customerId: customerIds[5],
-      rideType: "ECONOMY",
+      rideType: "ELECTRIC",
       pickupLocation: "Donholm Phase 5",
       destination: "Buruburu Shopping Centre",
       paymentMethod: "MPESA",

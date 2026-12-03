@@ -21,7 +21,7 @@ const guestSchema = z.object({
   phone: phoneSchema,
   pickupLocation: z.string().trim().min(4, "Where should the rider meet you?").max(200),
   destination: z.string().trim().min(4, "Where are you going?").max(200),
-  rideType: z.enum(rideTypes).default("ECONOMY"),
+  rideType: z.enum(rideTypes).default("ELECTRIC"),
   distanceKm: z.union([z.literal(""), z.coerce.number().min(0.5).max(200)]).optional(),
   instructions: z.string().trim().max(300).optional(),
 });

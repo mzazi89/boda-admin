@@ -141,7 +141,7 @@ export const changePasswordSchema = z
 
 /* -------------------------------- Bookings -------------------------------- */
 
-export const rideTypes = ["ECONOMY", "COMFORT", "XL", "DELIVERY"] as const;
+export const rideTypes = ["ELECTRIC", "NORMAL"] as const;
 
 export const createBookingSchema = z.object({
   pickupLocation: z
@@ -155,7 +155,7 @@ export const createBookingSchema = z.object({
     .min(4, "Describe your destination")
     .max(200, "Keep the destination under 200 characters"),
   instructions: z.string().trim().max(500, "Instructions are too long").optional(),
-  rideType: z.enum(rideTypes).default("ECONOMY"),
+  rideType: z.enum(rideTypes).default("ELECTRIC"),
   paymentMethod: z.enum(["MPESA", "CASH"]).default("MPESA"),
   distanceKm: z
     .union([z.literal(""), z.coerce.number().min(0.5, "Distance must be at least 0.5 km").max(200)])

@@ -357,7 +357,7 @@ export async function simulatePaymentAction(paymentId: string): Promise<ActionSt
 }
 
 export async function previewFareAction(input: {
-  rideType: "ECONOMY" | "COMFORT" | "XL" | "DELIVERY";
+  rideType: "ELECTRIC" | "NORMAL";
   distanceKm?: number | null;
 }) {
   const settings = await getSettings();

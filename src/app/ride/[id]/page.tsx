@@ -10,7 +10,7 @@ import { getRideDetail, listBookingQuotes } from "@/lib/bookings/queries";
 import { getSettings } from "@/lib/settings";
 import { readPickupCode } from "@/lib/bookings/engine";
 import { STATUS_META, type BookingStatus } from "@/lib/bookings/status";
-import { GuestAutoRefresh } from "@/components/customer/guest-refresh";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { QuoteList } from "@/components/customer/quote-list";
 import { SupportContacts } from "@/components/brand/support-contacts";
 import { Logo } from "@/components/brand/logo";
@@ -49,7 +49,7 @@ export default async function GuestRidePage({
 
   return (
     <div className="min-h-dvh bg-ink-50">
-      <GuestAutoRefresh />
+      <AutoRefresh seconds={6} />
       <header className="border-b border-ink-100 bg-white">
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
           <Logo />

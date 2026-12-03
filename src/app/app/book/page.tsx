@@ -44,13 +44,9 @@ export default async function BookPage() {
       ) : null}
 
       <BookingForm
-        baseFare={settings.baseFare}
-        perKmFare={settings.perKmFare}
-        minimumFare={settings.minimumFare}
         mpesaEnabled={settings.paymentMethods.mpesa}
         cashEnabled={settings.paymentMethods.cash}
         defaultPickup={null}
-        customerPhone={session.user.phone}
       />
 
     </div>

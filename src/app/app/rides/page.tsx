@@ -5,7 +5,7 @@ import { requireCustomer } from "@/lib/auth/session";
 import { listCustomerRides } from "@/lib/bookings/queries";
 import { EmptyState, PageHeader, StatusPill } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
-import { formatKES } from "@/lib/money";
+import { formatKES, RIDE_TYPE_LABEL } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
 import { BOOKING_STATUSES, type BookingStatus } from "@/lib/bookings/status";
 import { cn } from "@/lib/utils";
@@ -75,7 +75,7 @@ export default async function RidesPage({ searchParams }: { searchParams: Promis
                     {ride.pickupLocation} <span className="text-ink-300">→</span> {ride.destination}
                   </p>
                   <p className="mt-0.5 text-[11.5px] text-ink-400">
-                    {ride.bookingCode} · {formatDateTime(ride.createdAt)} · {(ride.rideType as string).toLowerCase()}
+                    {ride.bookingCode} · {formatDateTime(ride.createdAt)} · {RIDE_TYPE_LABEL[ride.rideType as keyof typeof RIDE_TYPE_LABEL] ?? ride.rideType}
                   </p>
                   <div className="mt-1.5"><StatusPill status={ride.status as BookingStatus} dot={false} /></div>
                 </div>

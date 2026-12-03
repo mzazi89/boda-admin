@@ -40,11 +40,7 @@ export default async function PublicBookPage() {
         ) : null}
 
         <div className="mt-4 rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
-          <GuestBookingForm
-            baseFare={settings.baseFare}
-            perKmFare={settings.perKmFare}
-            minimumFare={settings.minimumFare}
-          />
+          <GuestBookingForm />
         </div>
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-ink-400">

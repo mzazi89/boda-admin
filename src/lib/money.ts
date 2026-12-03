@@ -75,27 +75,21 @@ export function formatCompactKES(value: string | number | null | undefined): str
   return formatKES(amount);
 }
 
-export type RideType = "ECONOMY" | "COMFORT" | "XL" | "DELIVERY";
+export type RideType = "ELECTRIC" | "NORMAL";
 
 export const RIDE_TYPE_MULTIPLIER: Record<RideType, number> = {
-  ECONOMY: 1,
-  COMFORT: 1.35,
-  XL: 1.7,
-  DELIVERY: 1.15,
+  ELECTRIC: 1,
+  NORMAL: 1,
 };
 
 export const RIDE_TYPE_LABEL: Record<RideType, string> = {
-  ECONOMY: "Boda Economy",
-  COMFORT: "Boda Comfort",
-  XL: "Boda XL",
-  DELIVERY: "Send Package",
+  ELECTRIC: "Electric boda",
+  NORMAL: "Normal boda",
 };
 
 export const RIDE_TYPE_DESCRIPTION: Record<RideType, string> = {
-  ECONOMY: "Everyday single-rider trips at the best price",
-  COMFORT: "Newer bikes, helmet included, extra legroom",
-  XL: "Larger bikes for two passengers or bulky luggage",
-  DELIVERY: "Door-to-door parcel delivery by rider",
+  ELECTRIC: "Quiet electric bike",
+  NORMAL: "Petrol motorcycle",
 };
 
 export interface FareRules {
@@ -124,7 +118,7 @@ export interface FareBreakdown {
  */
 export function estimateFare(
   rules: FareRules,
-  rideType: RideType = "ECONOMY",
+  rideType: RideType = "ELECTRIC",
   distanceKm?: number | null,
 ): FareBreakdown {
   const base = toCents(rules.baseFare);

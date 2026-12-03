@@ -67,7 +67,7 @@ export const bookingStatusEnum = pgEnum("booking_status", [
   "CANCELLED",
 ]);
 
-export const rideTypeEnum = pgEnum("ride_type", ["ECONOMY", "COMFORT", "XL", "DELIVERY"]);
+export const rideTypeEnum = pgEnum("ride_type", ["ELECTRIC", "NORMAL"]);
 
 export const paymentMethodEnum = pgEnum("payment_method", ["MPESA", "CASH"]);
 
@@ -276,7 +276,7 @@ export const bookings = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     riderId: uuid("rider_id").references(() => users.id, { onDelete: "set null" }),
-    rideType: rideTypeEnum("ride_type").notNull().default("ECONOMY"),
+    rideType: rideTypeEnum("ride_type").notNull().default("ELECTRIC"),
     pickupLocation: text("pickup_location").notNull(),
     destination: text("destination").notNull(),
     instructions: text("instructions"),

@@ -4,6 +4,7 @@ import { Clock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { requireRider } from "@/lib/auth/session";
 import { getRiderProfileBundle } from "@/lib/bookings/queries";
 import { RiderShell } from "@/components/app/shells";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 
@@ -64,6 +65,7 @@ export default async function RiderLayout({ children }: { children: React.ReactN
 
   return (
     <RiderShell user={session.user} availability={profile.availability as "ONLINE" | "OFFLINE"}>
+      <AutoRefresh seconds={8} />
       {children}
     </RiderShell>
   );

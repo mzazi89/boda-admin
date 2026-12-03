@@ -1,6 +1,7 @@
 import { requireStaff } from "@/lib/auth/session";
 import { AdminMobileBar, AdminSidebar } from "@/components/admin/nav";
 import { PulseRefresher } from "@/components/app/realtime";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { unreadCount } from "@/lib/notifications";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-dvh bg-ink-50/70">
       <PulseRefresher />
+      <AutoRefresh seconds={20} />
       <AdminSidebar permissions={session.user.permissions} user={user} unread={unread} />
       <AdminMobileBar permissions={session.user.permissions} user={user} unread={unread} />
       <main className="lg:pl-64">
