@@ -74,6 +74,11 @@ export default async function LandingPage() {
             whatsapp={settings.supportWhatsapp}
             email={settings.supportEmail}
           />
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-semibold">
+            <Link href="/terms" className="text-electric-600 hover:underline">Terms of Service</Link>
+            <Link href="/privacy" className="text-electric-600 hover:underline">Privacy Policy</Link>
+            <Link href="/book" className="text-ink-500 hover:text-ink-900">Book a ride</Link>
+          </div>
           <div className="mt-3 flex flex-col gap-1 text-[11px] text-ink-500 sm:flex-row sm:items-center sm:justify-between">
             <span>{SITE.city}, {SITE.country}</span>
             <span>© {new Date().getFullYear()} {settings.platformName} · Prices in KES</span>

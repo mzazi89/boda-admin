@@ -90,7 +90,14 @@ export function ComplaintForm({ rides }: { rides: Array<{ id: string; code: stri
       </Field>
       <SubmitButton className="w-full" variant="electric">Submit complaint</SubmitButton>
       <p className="text-center text-[11px] text-ink-400">
-        Urgent safety issue? Call <Link href="tel:0700112233" className="font-semibold text-ink-700">0700 112 233</Link>
+        Urgent safety issue? Call{" "}
+        <a href="tel:+254741388986" className="font-semibold text-electric-600 underline underline-offset-2">
+          +254 741 388 986
+        </a>{" "}
+        or{" "}
+        <a href="https://wa.me/254741388986" target="_blank" rel="noreferrer" className="font-semibold text-electric-600 underline underline-offset-2">
+          WhatsApp us
+        </a>
       </p>
     </form>
   );

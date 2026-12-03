@@ -65,9 +65,15 @@ export function RegisterForm() {
       <label className="flex items-start gap-2.5 rounded-xl bg-ink-50/70 p-3 text-[12px] leading-relaxed text-ink-600">
         <input type="checkbox" name="terms" className="mt-0.5 h-3.5 w-3.5 rounded border-ink-300" />
         <span>
-          I agree to the <span className="font-semibold text-ink-900">Terms of Service</span> and{" "}
-          <span className="font-semibold text-ink-900">Privacy Policy</span>, including ride and
-          payment records kept for accounting.
+          I agree to the{" "}
+          <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-electric-600 underline underline-offset-2 hover:text-electric-700">
+            Terms of Service
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-electric-600 underline underline-offset-2 hover:text-electric-700">
+            Privacy Policy
+          </a>
+          , including ride and payment records kept for accounting.
         </span>
       </label>
       {state.fieldErrors?.terms ? (

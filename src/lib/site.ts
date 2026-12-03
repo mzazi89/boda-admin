@@ -3,8 +3,8 @@ export const SITE = {
   tagline: "Kenya's boda boda hailing platform",
   description:
     "Book a verified boda boda in seconds. Upfront KES fares, M-Pesa or cash, live ride status and no map guessing — just type where you are and where you are going.",
-  supportPhone: "0700 112 233",
-  supportEmail: "support@bodago.co.ke",
+  supportPhone: "+254 741 388 986",
+  supportEmail: "bodagataka@gmail.com",
   city: "Nairobi",
   country: "Kenya",
   timezone: "Africa/Nairobi",

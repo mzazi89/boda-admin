@@ -102,9 +102,16 @@ export function AuthShell({
           </div>
         </div>
 
-        <p className="px-6 pb-6 text-center text-[11px] text-ink-400">
-          © {new Date().getFullYear()} {SITE.name} · Fares in KES · Support {SITE.supportPhone}
-        </p>
+        <div className="px-6 pb-6 text-center text-[11px] text-ink-400">
+          <p>© {new Date().getFullYear()} {SITE.name} · Fares in KES · Support {SITE.supportPhone}</p>
+          <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <Link href="/terms" className="font-semibold text-electric-600 hover:underline">Terms of Service</Link>
+            <Link href="/privacy" className="font-semibold text-electric-600 hover:underline">Privacy Policy</Link>
+            <a href={`https://wa.me/${SITE.supportPhone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="font-semibold text-electric-600 hover:underline">
+              WhatsApp
+            </a>
+          </p>
+        </div>
       </main>
     </div>
   );

@@ -48,6 +48,11 @@ export default async function PublicBookPage() {
           <Link href="/register" className="font-semibold text-ink-700 underline">Create an account</Link>
         </p>
 
+        <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] font-semibold">
+          <Link href="/terms" className="text-electric-600 hover:underline">Terms of Service</Link>
+          <Link href="/privacy" className="text-electric-600 hover:underline">Privacy Policy</Link>
+        </div>
+
         <div className="mt-6 border-t border-ink-100 pt-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400">Customer care</p>
           <SupportContacts

@@ -85,6 +85,18 @@ export function GuestBookingForm({ baseFare, perKmFare, minimumFare }: { baseFar
       <SubmitButton size="lg" variant="electric" className="w-full">
         Request boda <ArrowRight className="h-4 w-4" />
       </SubmitButton>
+
+      <p className="text-center text-[10.5px] leading-relaxed text-ink-500">
+        By requesting a ride you accept our{" "}
+        <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-electric-600 underline underline-offset-2">
+          Terms of Service
+        </a>{" "}
+        and{" "}
+        <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-electric-600 underline underline-offset-2">
+          Privacy Policy
+        </a>
+        .
+      </p>
     </form>
   );
 }
