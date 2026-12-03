@@ -4,6 +4,7 @@ import { ArrowRight, Bike, CheckCircle2, Clock, Star, TrendingUp, Wallet } from 
 import { requireRider } from "@/lib/auth/session";
 import { getActiveRiderRide, getRiderProfileBundle, getRiderStats, listRiderRides } from "@/lib/bookings/queries";
 import { availableOffers } from "@/lib/bookings/engine";
+import { getSettings } from "@/lib/settings";
 import { AvailabilityToggle, OfferCard } from "@/components/rider/controls";
 import { EmptyState, PageHeader, SectionCard, StatCard, StatusPill } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ export const metadata = { title: "Rider dashboard" };
 
 export default async function RiderDashboard() {
   const session = await requireRider();
+  const settings = await getSettings();
   const [stats, profile, offers, active, recent] = await Promise.all([
     getRiderStats(session.user.id),
     getRiderProfileBundle(session.user.id),
@@ -24,6 +26,9 @@ export default async function RiderDashboard() {
   ]);
 
   const online = profile?.availability === "ONLINE";
+  const outstanding = Number(stats.wallet?.outstandingCommission ?? 0);
+  const commissionLimit = Number(settings.maxOutstandingCommission ?? 200);
+  const blocked = outstanding >= commissionLimit;
 
   return (
     <div className="space-y-4">
@@ -43,12 +48,33 @@ export default async function RiderDashboard() {
         <StatCard label="Today" value={formatKES(stats.todayEarnings)} hint={`${stats.todayTrips} trips`} icon={TrendingUp} tone="dark" />
         <StatCard label="This week" value={formatKES(stats.weekEarnings)} hint="Net earnings" icon={Clock} />
         <StatCard label="This month" value={formatKES(stats.monthEarnings)} hint="Net earnings" icon={Star} />
-        <StatCard label="Wallet" value={formatKES(stats.wallet?.availableBalance ?? "0")} hint="Available to withdraw" icon={Wallet} tone="volt" />
+        <StatCard label="Wallet" value={formatKES(stats.wallet?.availableBalance ?? "0")} hint="Paid in-app, ready to withdraw" icon={Wallet} tone="volt" />
+      </div>
+
+      <div className={blocked ? "rounded-2xl border border-red-200 bg-red-50 p-4" : "rounded-2xl border border-ink-100 bg-white p-4"}>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400">Unpaid commission</p>
+            <p className="mt-1 font-display text-xl font-extrabold tabular text-ink-950">
+              {formatKES(outstanding)} <span className="text-[11px] font-medium text-ink-400">/ {formatKES(commissionLimit)} cap</span>
+            </p>
+          </div>
+          <p className="max-w-[45%] text-right text-[10.5px] leading-snug text-ink-500">
+            {blocked
+              ? "Settle with support to keep taking rides."
+              : `${Number(settings.commissionValue)}% of every ride. Cash rides leave a small balance here.`}
+          </p>
+        </div>
+        {outstanding > 0 ? (
+          <a href={`https://wa.me/${settings.supportWhatsapp ?? settings.supportPhone}?text=${encodeURIComponent("Hi, I want to settle my boda commission.")}`} className="mt-2 inline-block text-[11.5px] font-semibold text-electric-600">
+            Settle via WhatsApp →
+          </a>
+        ) : null}
       </div>
 
       <SectionCard
         title={`Requests${offers.length ? ` · ${offers.length}` : ""}`}
-        description={online ? "First to accept wins." : "Go online to get requests."}
+        description={online ? "Send your price — the customer agrees." : "Go online to get requests."}
         action={<Button asChild size="sm" variant="ghost"><Link href="/rider/requests">View all <ArrowRight className="h-3.5 w-3.5" /></Link></Button>}
       >
         {offers.length === 0 ? (

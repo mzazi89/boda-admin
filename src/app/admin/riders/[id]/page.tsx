@@ -83,7 +83,7 @@ export default async function AdminRiderDetail({ params }: { params: Promise<{ i
                     <p className="truncate text-[12px] font-medium text-ink-900">{ride.pickupLocation} → {ride.destination}</p>
                     <p className="text-[10.5px] text-ink-400">{ride.bookingCode} · {formatDateTime(ride.createdAt)}</p>
                   </div>
-                  <span className="text-[12px] font-semibold tabular text-ink-950">{formatKES(ride.finalFare ?? ride.estimatedFare)}</span>
+                  <span className="text-[12px] font-semibold tabular text-ink-950">{formatKES(ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare)}</span>
                   <StatusPill status={ride.status as BookingStatus} dot={false} />
                 </li>
               ))}

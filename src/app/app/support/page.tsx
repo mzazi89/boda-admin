@@ -7,7 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { PageHeader, SectionCard } from "@/components/app/primitives";
 import { ComplaintForm } from "@/components/customer/profile-forms";
 import { formatDateTime, cn } from "@/lib/utils";
-import { PhoneCall } from "lucide-react";
+import { SupportContacts } from "@/components/brand/support-contacts";
 
 export const metadata = { title: "Support" };
 
@@ -24,8 +24,8 @@ export default async function CustomerSupportPage() {
       <PageHeader
         eyebrow="Help"
         title="Support"
-        description={`Call ${settings.supportPhone} for urgent issues, or raise a complaint below.`}
-        actions={<a href={`tel:${settings.supportPhone}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-semibold text-ink-900"><PhoneCall className="h-4 w-4" /> Call support</a>}
+        description="WhatsApp, call, SMS or email. We answer 24/7 for active rides."
+        actions={<SupportContacts phone={settings.supportPhone} whatsapp={settings.supportWhatsapp} email={settings.supportEmail} compact />}
       />
 
       <SectionCard title="Raise a complaint">

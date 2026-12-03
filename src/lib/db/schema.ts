@@ -71,6 +71,14 @@ export const rideTypeEnum = pgEnum("ride_type", ["ECONOMY", "COMFORT", "XL", "DE
 
 export const paymentMethodEnum = pgEnum("payment_method", ["MPESA", "CASH"]);
 
+export const quoteStatusEnum = pgEnum("quote_status", [
+  "PENDING",
+  "ACCEPTED",
+  "DECLINED",
+  "WITHDRAWN",
+  "EXPIRED",
+]);
+
 export const paymentStatusEnum = pgEnum("payment_status", [
   "PENDING",
   "PROCESSING",
@@ -276,7 +284,11 @@ export const bookings = pgTable(
     estimatedMinutes: integer("estimated_minutes"),
     paymentMethod: paymentMethodEnum("payment_method").notNull().default("MPESA"),
     status: bookingStatusEnum("status").notNull().default("SEARCHING"),
+    /// Guide price shown on the request. The rider sets the real price.
     estimatedFare: numeric("estimated_fare", { precision: 12, scale: 2 }).notNull(),
+    /// Rider price the customer accepted. This is the contract for the ride.
+    agreedFare: numeric("agreed_fare", { precision: 12, scale: 2 }),
+    quoteCount: integer("quote_count").notNull().default(0),
     finalFare: numeric("final_fare", { precision: 12, scale: 2 }),
     commissionAmount: numeric("commission_amount", { precision: 12, scale: 2 }),
     riderEarnings: numeric("rider_earnings", { precision: 12, scale: 2 }),
@@ -326,6 +338,31 @@ export const offerStatusEnum = pgEnum("offer_status", [
  * "who was offered what" auditable and stops a rejected ride being re-offered to
  * the same rider.
  */
+export const bookingQuotes = pgTable(
+  "booking_quotes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    riderId: uuid("rider_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    note: text("note"),
+    status: quoteStatusEnum("status").notNull().default("PENDING"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("booking_quotes_booking_rider_unique").on(t.bookingId, t.riderId),
+    index("booking_quotes_booking_idx").on(t.bookingId, t.status),
+    index("booking_quotes_rider_idx").on(t.riderId, t.status),
+  ],
+);
+
 export const bookingOffers = pgTable(
   "booking_offers",
   {
@@ -455,6 +492,10 @@ export const riderWallets = pgTable(
     lifetimeEarnings: numeric("lifetime_earnings", { precision: 12, scale: 2 })
       .notNull()
       .default("0"),
+    /// Commission the rider still owes for cash rides. Capped by settings.
+    outstandingCommission: numeric("outstanding_commission", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -569,6 +610,7 @@ export const platformSettings = pgTable("platform_settings", {
   logoUrl: text("logo_url"),
   supportPhone: varchar("support_phone", { length: 20 }).notNull().default("+254700000000"),
   supportEmail: varchar("support_email", { length: 200 }),
+  supportWhatsapp: varchar("support_whatsapp", { length: 20 }),
   contactAddress: text("contact_address"),
   currency: varchar("currency", { length: 8 }).notNull().default("KES"),
   baseFare: numeric("base_fare", { precision: 12, scale: 2 }).notNull().default("50"),
@@ -577,7 +619,11 @@ export const platformSettings = pgTable("platform_settings", {
   commissionType: commissionTypeEnum("commission_type").notNull().default("PERCENTAGE"),
   commissionValue: numeric("commission_value", { precision: 12, scale: 2 })
     .notNull()
-    .default("15"),
+    .default("1"),
+  /// Unpaid commission a rider may carry before new rides are blocked.
+  maxOutstandingCommission: numeric("max_outstanding_commission", { precision: 12, scale: 2 })
+    .notNull()
+    .default("200"),
   cancellationFee: numeric("cancellation_fee", { precision: 12, scale: 2 })
     .notNull()
     .default("50"),

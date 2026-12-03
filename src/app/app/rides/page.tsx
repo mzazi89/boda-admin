@@ -81,7 +81,7 @@ export default async function RidesPage({ searchParams }: { searchParams: Promis
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-right text-[13px] font-bold tabular text-ink-950">
-                    {formatKES(ride.finalFare ?? ride.estimatedFare)}
+                    {formatKES(ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare)}
                   </span>
                   <ChevronRight className="h-4 w-4 text-ink-300" />
                 </div>

@@ -5,6 +5,7 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { db } from "@/lib/db";
 import {
+  bookingQuotes,
   bookingStatusHistory,
   bookings,
   customerProfiles,
@@ -37,6 +38,8 @@ export const bookingColumns = {
   paymentMethod: bookings.paymentMethod,
   status: bookings.status,
   estimatedFare: bookings.estimatedFare,
+  agreedFare: bookings.agreedFare,
+  quoteCount: bookings.quoteCount,
   finalFare: bookings.finalFare,
   commissionAmount: bookings.commissionAmount,
   riderEarnings: bookings.riderEarnings,
@@ -160,6 +163,8 @@ export async function getRideDetail(bookingId: string): Promise<RideDetail | nul
     paymentMethod: row.paymentMethod,
     status: row.status as BookingStatus,
     estimatedFare: row.estimatedFare,
+    agreedFare: row.agreedFare,
+    quoteCount: row.quoteCount,
     finalFare: row.finalFare,
     commissionAmount: row.commissionAmount,
     riderEarnings: row.riderEarnings,
@@ -445,4 +450,72 @@ export async function countPendingOffers(riderId: string) {
     .from(bookings)
     .where(eq(bookings.status, "SEARCHING"));
   return Number(row?.total ?? 0);
+}
+
+
+/* -------------------------------------------------------------------------- */
+/*                             Rider-set price quotes                          */
+/* -------------------------------------------------------------------------- */
+
+export interface QuoteRow {
+  id: string;
+  bookingId: string;
+  amount: string;
+  note: string | null;
+  status: string;
+  expiresAt: Date;
+  createdAt: Date;
+  riderId: string;
+  riderName: string;
+  riderPhone: string;
+  riderRating: string | null;
+  riderTrips: number | null;
+  motorbikeRegNo: string | null;
+  riderAvatar: string | null;
+}
+
+/** Live prices a customer can accept for one ride. */
+export async function listBookingQuotes(bookingId: string): Promise<QuoteRow[]> {
+  const rows = await db
+    .select({
+      id: bookingQuotes.id,
+      bookingId: bookingQuotes.bookingId,
+      amount: bookingQuotes.amount,
+      note: bookingQuotes.note,
+      status: bookingQuotes.status,
+      expiresAt: bookingQuotes.expiresAt,
+      createdAt: bookingQuotes.createdAt,
+      riderId: bookingQuotes.riderId,
+      riderName: users.fullName,
+      riderPhone: users.phone,
+      riderRating: riderProfiles.ratingAvg,
+      riderTrips: riderProfiles.completedTrips,
+      motorbikeRegNo: riderProfiles.motorbikeRegNo,
+      riderAvatar: riderProfiles.profilePhotoUrl,
+    })
+    .from(bookingQuotes)
+    .innerJoin(users, eq(users.id, bookingQuotes.riderId))
+    .leftJoin(riderProfiles, eq(riderProfiles.userId, bookingQuotes.riderId))
+    .where(and(eq(bookingQuotes.bookingId, bookingId), eq(bookingQuotes.status, "PENDING")))
+    .orderBy(bookingQuotes.amount);
+
+  return rows.filter((row) => row.expiresAt.getTime() > Date.now());
+}
+
+/** The rider's own price on each open request. */
+export async function listRiderQuotes(riderId: string) {
+  return db
+    .select({ bookingId: bookingQuotes.bookingId, amount: bookingQuotes.amount, status: bookingQuotes.status })
+    .from(bookingQuotes)
+    .where(and(eq(bookingQuotes.riderId, riderId), eq(bookingQuotes.status, "PENDING"), gte(bookingQuotes.expiresAt, new Date())));
+}
+
+/** Unpaid commission on cash rides. */
+export async function getOutstandingCommission(riderId: string): Promise<string> {
+  const [row] = await db
+    .select({ amount: riderWallets.outstandingCommission })
+    .from(riderWallets)
+    .where(eq(riderWallets.riderId, riderId))
+    .limit(1);
+  return row?.amount ?? "0";
 }

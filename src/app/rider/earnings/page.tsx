@@ -21,7 +21,7 @@ export default async function RiderEarningsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Money" title="Earnings" description="Net of platform commission. Cash rides leave commission owed on your balance." />
+      <PageHeader eyebrow="Money" title="Earnings" description={`${Number(settings.commissionValue)}% commission per ride · cash rides leave a small balance owed.`} />
 
       <div className="grid grid-cols-2 gap-2.5">
         <StatCard label="Today" value={formatKES(stats.todayEarnings)} hint={`${stats.todayTrips} trips`} icon={TrendingUp} tone="dark" />
@@ -30,10 +30,14 @@ export default async function RiderEarningsPage() {
         <StatCard label="Lifetime" value={formatKES(stats.wallet?.lifetimeEarnings ?? "0")} hint={`${stats.totalTrips} trips`} icon={Wallet} />
       </div>
 
-      <SectionCard title="Balance" description={`Commission ${settings.commissionType === "PERCENTAGE" ? `${Number(settings.commissionValue)}%` : formatKES(settings.commissionValue)} per ride`}>
+      <SectionCard
+        title="Balance"
+        description={`Cash fares are paid to you directly · in-app M-Pesa fares appear here`}
+      >
         <DataRow label="Available to withdraw" value={formatKES(stats.wallet?.availableBalance ?? "0")} />
         <DataRow label="Pending withdrawal" value={formatKES(stats.wallet?.pendingWithdrawal ?? "0")} />
-        <DataRow label="Commission paid" value={formatKES(stats.commission)} />
+        <DataRow label="Unpaid commission" value={formatKES(stats.wallet?.outstandingCommission ?? "0")} />
+        <DataRow label="Commission charged (all time)" value={formatKES(stats.commission)} />
         <div className="mt-3 border-t border-ink-100 pt-3">
           <WithdrawForm available={stats.wallet?.availableBalance ?? "0"} phone={session.user.phone} />
         </div>

@@ -7,6 +7,7 @@ import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, type Database } from "@/lib/db";
 import {
   bookingOffers,
+  bookingQuotes,
   bookingStatusHistory,
   bookings,
   payments,
@@ -193,8 +194,8 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
       await notifyMany(
         eligibleRiders.map((rider) => ({
           userId: rider.id,
-          title: `New ride · ${money(fare.total)} KES`,
-          body: `${input.pickupLocation} → ${input.destination}. ${input.paymentMethod === "MPESA" ? "M-Pesa" : "Cash"} payment.`,
+          title: "New ride request",
+          body: `${input.pickupLocation} → ${input.destination}. ${input.paymentMethod === "MPESA" ? "M-Pesa in-app" : "Cash to you"}. Send your price.`,
           type: "RIDE_REQUEST" as const,
           href: `/rider/requests`,
           data: { bookingId: booking.id },
@@ -236,6 +237,322 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
       fare: fare.total,
       ridersNotified: eligibleRiders.length,
     };
+  });
+}
+
+
+/* -------------------------------------------------------------------------- */
+/*                         Rider-set price (quote flow)                       */
+/* -------------------------------------------------------------------------- */
+
+export const MIN_QUOTE = 20;
+export const MAX_QUOTE = 100_000;
+export const QUOTE_TTL_MINUTES = 20;
+
+function validateQuoteAmount(amount: number) {
+  if (!Number.isFinite(amount) || amount < MIN_QUOTE || amount > MAX_QUOTE) {
+    throw new BookingError(`Enter a price between ${MIN_QUOTE} and ${MAX_QUOTE} KES.`, "BAD_QUOTE");
+  }
+  return money(amount);
+}
+
+/**
+ * Blocks a rider from taking more work while their unpaid commission is at the
+ * ceiling the owner configured (default KES 200).
+ */
+async function assertCommissionClear(tx: Tx, riderId: string) {
+  const settings = await getSettings();
+  const [wallet] = await tx
+    .select({ outstanding: riderWallets.outstandingCommission })
+    .from(riderWallets)
+    .where(eq(riderWallets.riderId, riderId))
+    .limit(1);
+
+  const outstanding = Number(wallet?.outstanding ?? 0);
+  const limit = Number(settings.maxOutstandingCommission ?? 200);
+  if (outstanding >= limit) {
+    throw new BookingError(
+      `You have ${money(outstanding)} KES unpaid commission (limit ${money(limit)} KES). Clear it with support to keep riding.`,
+      "COMMISSION_DUE",
+    );
+  }
+}
+
+export interface CreateQuoteInput {
+  bookingId: string;
+  riderId: string;
+  amount: number;
+  note?: string | null;
+}
+
+/** A rider names their price. The customer then accepts or declines it. */
+export async function createQuote(input: CreateQuoteInput) {
+  const amount = validateQuoteAmount(input.amount);
+  const settings = await getSettings({ fresh: true });
+
+  return db.transaction(async (tx) => {
+    const [booking] = await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, input.bookingId))
+      .for("update")
+      .limit(1);
+
+    if (!booking) throw new BookingError("Ride not found.", "NOT_FOUND");
+    if (booking.status !== "SEARCHING" || booking.riderId) {
+      throw new BookingError("This ride already has a rider.", "ALREADY_TAKEN");
+    }
+
+    const [profile] = await tx
+      .select({ status: riderProfiles.status, availability: riderProfiles.availability })
+      .from(riderProfiles)
+      .where(eq(riderProfiles.userId, input.riderId))
+      .limit(1);
+
+    if (!profile || profile.status !== "APPROVED") {
+      throw new BookingError("Your rider account is not approved yet.", "NOT_APPROVED");
+    }
+    if (profile.availability !== "ONLINE") {
+      throw new BookingError("Go online before sending prices.", "OFFLINE");
+    }
+
+    const [busy] = await tx
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(and(eq(bookings.riderId, input.riderId), inArray(bookings.status, ACTIVE_STATUSES)))
+      .limit(1);
+
+    if (busy) {
+      throw new BookingError("Finish your current ride before quoting another.", "RIDER_BUSY");
+    }
+
+    await assertCommissionClear(tx, input.riderId);
+
+    const expiresAt = new Date(Date.now() + QUOTE_TTL_MINUTES * 60 * 1000);
+
+    const [quote] = await tx
+      .insert(bookingQuotes)
+      .values({
+        bookingId: input.bookingId,
+        riderId: input.riderId,
+        amount,
+        note: input.note?.trim() ? input.note.trim() : null,
+        expiresAt,
+      })
+      .onConflictDoUpdate({
+        target: [bookingQuotes.bookingId, bookingQuotes.riderId],
+        set: {
+          amount,
+          note: input.note?.trim() ? input.note.trim() : null,
+          status: "PENDING",
+          expiresAt,
+          respondedAt: null,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    await tx
+      .update(bookings)
+      .set({ quoteCount: sql`${bookings.quoteCount} + 1`, updatedAt: new Date() })
+      .where(eq(bookings.id, input.bookingId));
+
+    await notify(
+      {
+        userId: booking.customerId,
+        title: `Rider price: ${amount} KES`,
+        body: `A rider offered ${amount} KES for ${booking.pickupLocation} → ${booking.destination}. Accept to confirm the ride.`,
+        type: "RIDE_REQUEST",
+        href: `/app/rides/${booking.id}`,
+        data: { bookingId: booking.id, quoteId: quote.id },
+      },
+      tx as DbLike,
+    );
+
+    await logAudit(
+      {
+        actorId: input.riderId,
+        actorRole: "RIDER",
+        action: "QUOTE_SENT",
+        entityType: "booking",
+        entityId: input.bookingId,
+        description: `Quoted ${amount} KES for ${booking.bookingCode}`,
+        metadata: { amount },
+      },
+      tx as DbLike,
+    );
+
+    return { quoteId: quote.id, amount, settings: settings.commissionValue };
+  });
+}
+
+/** Customer accepts a rider price. One winner, enforced by row locks. */
+export async function acceptQuote(quoteId: string, customerId: string) {
+  return db.transaction(async (tx) => {
+    const [quote] = await tx
+      .select()
+      .from(bookingQuotes)
+      .where(eq(bookingQuotes.id, quoteId))
+      .limit(1);
+
+    if (!quote) throw new BookingError("That price is no longer available.", "QUOTE_GONE");
+
+    const [booking] = await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, quote.bookingId))
+      .for("update")
+      .limit(1);
+
+    if (!booking) throw new BookingError("Ride not found.", "NOT_FOUND");
+    if (booking.customerId !== customerId) {
+      throw new BookingError("This ride is not yours.", "FORBIDDEN");
+    }
+    if (booking.status !== "SEARCHING" || booking.riderId) {
+      throw new BookingError("This ride already has a rider.", "ALREADY_TAKEN");
+    }
+    if (quote.status !== "PENDING" || quote.expiresAt.getTime() < Date.now()) {
+      throw new BookingError("That price expired. Ask the rider to send a new one.", "QUOTE_EXPIRED");
+    }
+
+    const [riderBusy] = await tx
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(and(eq(bookings.riderId, quote.riderId), inArray(bookings.status, ACTIVE_STATUSES)))
+      .limit(1);
+
+    if (riderBusy) {
+      throw new BookingError("That rider just took another ride. Pick another price.", "RIDER_BUSY");
+    }
+
+    const [assigned] = await tx
+      .update(bookings)
+      .set({
+        riderId: quote.riderId,
+        status: "RIDER_ASSIGNED",
+        agreedFare: quote.amount,
+        acceptedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(bookings.id, booking.id), eq(bookings.status, "SEARCHING"), isNull(bookings.riderId)))
+      .returning();
+
+    if (!assigned) throw new BookingError("Another price was accepted first.", "ALREADY_TAKEN");
+
+    await tx
+      .update(bookingQuotes)
+      .set({ status: "ACCEPTED", respondedAt: new Date(), updatedAt: new Date() })
+      .where(eq(bookingQuotes.id, quoteId));
+
+    await tx
+      .update(bookingQuotes)
+      .set({ status: "DECLINED", respondedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(bookingQuotes.bookingId, booking.id),
+          ne(bookingQuotes.id, quoteId),
+          eq(bookingQuotes.status, "PENDING"),
+        ),
+      );
+
+    await tx
+      .update(bookingOffers)
+      .set({ status: "ACCEPTED", respondedAt: new Date() })
+      .where(and(eq(bookingOffers.bookingId, booking.id), eq(bookingOffers.riderId, quote.riderId)));
+
+    await tx
+      .update(bookingOffers)
+      .set({ status: "REJECTED", respondedAt: new Date() })
+      .where(and(eq(bookingOffers.bookingId, booking.id), eq(bookingOffers.status, "PENDING")));
+
+    await tx.insert(bookingStatusHistory).values({
+      bookingId: booking.id,
+      status: "RIDER_ASSIGNED",
+      note: `Price agreed at ${money(quote.amount)} KES`,
+      actorId: customerId,
+      actorRole: "CUSTOMER",
+    });
+
+    await notify(
+      {
+        userId: quote.riderId,
+        title: `Price accepted · ${money(quote.amount)} KES`,
+        body: `${booking.pickupLocation} → ${booking.destination}. Head to the pickup point.`,
+        type: "RIDE_ACCEPTED",
+        href: `/rider/rides/${booking.id}`,
+        data: { bookingId: booking.id },
+      },
+      tx as DbLike,
+    );
+
+    await notify(
+      {
+        userId: customerId,
+        title: "Rider confirmed",
+        body: `You agreed ${money(quote.amount)} KES. Your pickup code is ready in the ride screen.`,
+        type: "RIDE_ACCEPTED",
+        href: `/app/rides/${booking.id}`,
+        data: { bookingId: booking.id },
+      },
+      tx as DbLike,
+    );
+
+    await logAudit(
+      {
+        actorId: customerId,
+        actorRole: "CUSTOMER",
+        action: "QUOTE_ACCEPTED",
+        entityType: "booking",
+        entityId: booking.id,
+        description: `Agreed ${money(quote.amount)} KES with rider ${quote.riderId}`,
+        metadata: { amount: quote.amount },
+      },
+      tx as DbLike,
+    );
+
+    return { bookingId: booking.id, riderId: quote.riderId, fare: quote.amount };
+  });
+}
+
+/** Customer declines one price; the ride keeps collecting other prices. */
+export async function declineQuote(quoteId: string, customerId: string) {
+  return db.transaction(async (tx) => {
+    const [quote] = await tx
+      .select({ id: bookingQuotes.id, bookingId: bookingQuotes.bookingId, riderId: bookingQuotes.riderId })
+      .from(bookingQuotes)
+      .where(eq(bookingQuotes.id, quoteId))
+      .limit(1);
+
+    if (!quote) throw new BookingError("That price is no longer available.", "QUOTE_GONE");
+
+    const [booking] = await tx
+      .select({ customerId: bookings.customerId })
+      .from(bookings)
+      .where(eq(bookings.id, quote.bookingId))
+      .limit(1);
+
+    if (!booking || booking.customerId !== customerId) {
+      throw new BookingError("This ride is not yours.", "FORBIDDEN");
+    }
+
+    await tx
+      .update(bookingQuotes)
+      .set({ status: "DECLINED", respondedAt: new Date(), updatedAt: new Date() })
+      .where(eq(bookingQuotes.id, quoteId));
+
+    await notify(
+      {
+        userId: quote.riderId,
+        title: "Price declined",
+        body: "The customer declined your price. You can send a new one while the ride is open.",
+        type: "RIDE_REQUEST",
+        href: "/rider/requests",
+        data: { bookingId: quote.bookingId },
+      },
+      tx as DbLike,
+    );
+
+    return { bookingId: quote.bookingId };
   });
 }
 
@@ -331,6 +648,7 @@ export async function acceptBooking(bookingId: string, riderId: string): Promise
       .set({
         riderId,
         status: "RIDER_ASSIGNED",
+        agreedFare: booking.agreedFare ?? booking.estimatedFare,
         acceptedAt: new Date(),
         updatedAt: new Date(),
       })
@@ -652,7 +970,8 @@ export async function completeTrip(
       throw new BookingError("Start the trip before completing it.", "NOT_STARTED");
     }
 
-    const fare = finalFareInput && finalFareInput > 0 ? money(finalFareInput) : booking.estimatedFare;
+    // The rider's accepted quote is the contract. It is never silently re-priced.
+    const fare = booking.agreedFare ?? (finalFareInput && finalFareInput > 0 ? money(finalFareInput) : booking.estimatedFare);
     if (toCents(fare) <= 0) throw new BookingError("Fare must be greater than zero.", "BAD_FARE");
 
     const split = splitCommission(fare, settings.commissionType, settings.commissionValue);
@@ -729,10 +1048,17 @@ export async function completeTrip(
       ]);
 
       await tx
+        .insert(riderWallets)
+        .values({ riderId, availableBalance: "0", lifetimeEarnings: "0" })
+        .onConflictDoNothing();
+
+      // Cash goes straight to the rider, so nothing is credited to the wallet —
+      // only the 1% platform commission is tracked as money the rider owes.
+      await tx
         .update(riderWallets)
         .set({
-          availableBalance: sql`${riderWallets.availableBalance} - ${split.commissionAmount}::numeric`,
-          lifetimeEarnings: sql`${riderWallets.lifetimeEarnings} + ${split.riderEarnings}::numeric`,
+          outstandingCommission: sql`${riderWallets.outstandingCommission} + ${split.commissionAmount}::numeric`,
+          lifetimeEarnings: sql`${riderWallets.lifetimeEarnings} + ${split.fare}::numeric`,
           updatedAt: new Date(),
         })
         .where(eq(riderWallets.riderId, riderId));
@@ -1158,6 +1484,7 @@ export async function availableOffers(riderId: string) {
         eq(bookingOffers.riderId, riderId),
         eq(bookingOffers.status, "PENDING"),
         eq(bookings.status, "SEARCHING"),
+        sql`not exists (select 1 from bookings b2 where b2.rider_id = ${riderId} and b2.status in ('RIDER_ASSIGNED','RIDER_ARRIVING','RIDER_ARRIVED','TRIP_STARTED'))`,
       ),
     )
     .orderBy(bookings.createdAt);

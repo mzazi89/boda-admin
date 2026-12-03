@@ -8,15 +8,17 @@ import {
   riderDocuments,
   riderProfiles,
   riderWallets,
+  transactions,
   users,
   withdrawals,
 } from "@/lib/db/schema";
 import { requireRider } from "@/lib/auth/session";
 import { POLICIES, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
-import { fieldErrors, riderCancelSchema, riderCompleteSchema, riderOtpSchema, riderProfileSchema, withdrawalRequestSchema } from "@/lib/validation";
+import { fieldErrors, quoteSchema, riderCancelSchema, riderCompleteSchema, riderOtpSchema, riderProfileSchema, withdrawalRequestSchema } from "@/lib/validation";
 import {
   BookingError,
   acceptBooking,
+  createQuote,
   completeTrip,
   markRiderArrived,
   markRiderArriving,
@@ -27,7 +29,7 @@ import {
 } from "@/lib/bookings/engine";
 import { notify, notifyStaff } from "@/lib/notifications";
 import { logAudit } from "@/lib/audit";
-import { formatKenyanPhone, money, toCents, toMoney } from "@/lib/money";
+import { formatKenyanPhone, fromCents, money, toCents, toMoney } from "@/lib/money";
 import { generateCode } from "@/lib/utils";
 import type { ActionState } from "@/actions/types";
 
@@ -84,6 +86,36 @@ export async function setAvailabilityAction(
           : "You are offline. You will not receive new requests.",
     };
   } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function quoteRideAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireRider();
+  const guard = rateLimit(`quote:${session.user.id}`, POLICIES.accept.limit, POLICIES.accept.windowMs);
+  if (!guard.ok) return { error: rateLimitMessage(guard) };
+
+  const parsed = quoteSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+
+  try {
+    const result = await createQuote({
+      bookingId: parsed.data.bookingId,
+      riderId: session.user.id,
+      amount: parsed.data.amount,
+      note: parsed.data.note || null,
+    });
+    revalidatePath("/rider");
+    revalidatePath("/rider/requests");
+    return {
+      ok: true,
+      success: `Price ${money(result.amount)} KES sent. Waiting for the customer to agree.`,
+    };
+  } catch (error) {
+    revalidatePath("/rider/requests");
     return handleError(error);
   }
 }
@@ -269,8 +301,20 @@ export async function requestWithdrawalAction(
 
       if (toCents(requested) > toCents(wallet.availableBalance)) {
         throw new BookingError(
-          `You can withdraw up to ${money(wallet.availableBalance)} KES. Cash commission debts are deducted first.`,
+          `You can withdraw up to ${money(wallet.availableBalance)} KES.`,
           "INSUFFICIENT_BALANCE",
+        );
+      }
+
+      // Unpaid commission on cash rides is cleared before money leaves the platform.
+      const outstandingCents = toCents(wallet.outstandingCommission);
+      const settledCents = Math.min(outstandingCents, toCents(requested));
+      const netCents = toCents(requested) - settledCents;
+
+      if (netCents <= 0) {
+        throw new BookingError(
+          `This amount only clears ${money(wallet.outstandingCommission)} KES commission. Request a larger amount to receive money.`,
+          "COMMISSION_OFFSET",
         );
       }
 
@@ -287,15 +331,27 @@ export async function requestWithdrawalAction(
         .update(riderWallets)
         .set({
           availableBalance: sql`${riderWallets.availableBalance} - ${requested}::numeric`,
-          pendingWithdrawal: sql`${riderWallets.pendingWithdrawal} + ${requested}::numeric`,
+          pendingWithdrawal: sql`${riderWallets.pendingWithdrawal} + ${fromCents(netCents)}::numeric`,
+          outstandingCommission: sql`${riderWallets.outstandingCommission} - ${fromCents(settledCents)}::numeric`,
           updatedAt: new Date(),
         })
         .where(eq(riderWallets.riderId, session.user.id));
 
+      if (settledCents > 0) {
+        await tx.insert(transactions).values({
+          userId: session.user.id,
+          type: "ADJUSTMENT",
+          direction: "CREDIT",
+          amount: fromCents(settledCents),
+          description: "Unpaid commission cleared from payout",
+          reference,
+        });
+      }
+
       await tx.insert(withdrawals).values({
         reference,
         riderId: session.user.id,
-        amount: requested,
+        amount: fromCents(netCents),
         method: "MPESA",
         destinationPhone: parsed.data.destinationPhone,
         status: "PENDING",

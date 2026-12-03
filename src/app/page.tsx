@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, PhoneCall } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
+import { SupportContacts } from "@/components/brand/support-contacts";
 import { Button } from "@/components/ui/button";
 import { getSettings, operatingHoursLabel } from "@/lib/settings";
 import { formatKES } from "@/lib/money";
@@ -65,12 +66,18 @@ export default async function LandingPage() {
       </main>
 
       <footer className="border-t border-ink-100 bg-ink-50/60">
-        <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-[11.5px] text-ink-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>{SITE.city}, {SITE.country}</span>
-          <a className="inline-flex items-center gap-1 font-semibold text-ink-800" href={`tel:${settings.supportPhone}`}>
-            <PhoneCall className="h-3 w-3" /> {settings.supportPhone}
-          </a>
-          <span>© {new Date().getFullYear()} {settings.platformName} · Fares in KES</span>
+        <div className="mx-auto max-w-5xl px-4 py-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400">Customer care</p>
+          <SupportContacts
+            className="mt-2"
+            phone={settings.supportPhone}
+            whatsapp={settings.supportWhatsapp}
+            email={settings.supportEmail}
+          />
+          <div className="mt-3 flex flex-col gap-1 text-[11px] text-ink-500 sm:flex-row sm:items-center sm:justify-between">
+            <span>{SITE.city}, {SITE.country}</span>
+            <span>© {new Date().getFullYear()} {settings.platformName} · Prices in KES</span>
+          </div>
         </div>
       </footer>
     </div>

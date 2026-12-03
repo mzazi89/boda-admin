@@ -8,8 +8,9 @@ import { db } from "@/lib/db";
 import { customerProfiles, users } from "@/lib/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 import { clientContext } from "@/lib/auth/session";
-import { guestToken } from "@/lib/guest";
-import { createBooking, BookingError } from "@/lib/bookings/engine";
+import { guestToken, verifyGuestToken } from "@/lib/guest";
+import { acceptQuote, createBooking, declineQuote, BookingError } from "@/lib/bookings/engine";
+import { bookingQuotes, bookings } from "@/lib/db/schema";
 import { POLICIES, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { fullNameSchema, phoneSchema, rideTypes } from "@/lib/validation";
 import { z } from "zod";
@@ -103,4 +104,56 @@ export async function createGuestBookingAction(
   }
 
   redirect(redirectTo);
+}
+
+
+/**
+ * Guests have no session, so the signed ride token is the credential.
+ * The token is bound to the booking id, so it can only act on its own ride.
+ */
+export async function guestDecideQuoteAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const quoteId = String(formData.get("quoteId") ?? "");
+  const token = String(formData.get("k") ?? "");
+  const decision = String(formData.get("decision") ?? "accept");
+
+  if (!quoteId) return { error: "Missing price." };
+
+  const context = await clientContext();
+  const guard = rateLimit(`guest-quote:${context.ip}`, 20, 10 * 60 * 1000);
+  if (!guard.ok) return { error: rateLimitMessage(guard) };
+
+  try {
+    const [quote] = await db
+      .select({ bookingId: bookingQuotes.bookingId })
+      .from(bookingQuotes)
+      .where(eq(bookingQuotes.id, quoteId))
+      .limit(1);
+
+    if (!quote || !verifyGuestToken(quote.bookingId, token)) {
+      return { error: "This ride link is not valid any more." };
+    }
+
+    const [booking] = await db
+      .select({ customerId: bookings.customerId })
+      .from(bookings)
+      .where(eq(bookings.id, quote.bookingId))
+      .limit(1);
+
+    if (!booking) return { error: "Ride not found." };
+
+    if (decision === "decline") {
+      await declineQuote(quoteId, booking.customerId);
+      return { ok: true, success: "Price declined." };
+    }
+
+    await acceptQuote(quoteId, booking.customerId);
+    return { ok: true, success: "Price agreed. Your rider is on the way." };
+  } catch (error) {
+    if (error instanceof BookingError) return { error: error.message };
+    console.error("[guest quote]", error);
+    return { error: "Could not update the ride. Please try again." };
+  }
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bike, ShieldCheck } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
+import { SupportContacts } from "@/components/brand/support-contacts";
 import { GuestBookingForm } from "@/components/customer/guest-booking-form";
 import { getSettings, isWithinOperatingHours, operatingHoursLabel } from "@/lib/settings";
 import { Alert } from "@/components/ui/misc";
@@ -46,6 +47,17 @@ export default async function PublicBookPage() {
           <Bike className="h-3.5 w-3.5" /> Want history, M-Pesa and receipts?{" "}
           <Link href="/register" className="font-semibold text-ink-700 underline">Create an account</Link>
         </p>
+
+        <div className="mt-6 border-t border-ink-100 pt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400">Customer care</p>
+          <SupportContacts
+            className="mt-2"
+            phone={settings.supportPhone}
+            whatsapp={settings.supportWhatsapp}
+            email={settings.supportEmail}
+            compact
+          />
+        </div>
       </main>
     </div>
   );

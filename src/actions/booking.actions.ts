@@ -14,7 +14,9 @@ import { POLICIES, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { fieldErrors, createBookingSchema, cancelBookingSchema, rateRideSchema, complaintSchema } from "@/lib/validation";
 import {
   BookingError,
+  acceptQuote,
   cancelBookingByCustomer,
+  declineQuote,
   confirmTripCompletion,
   createBooking,
   rateBooking,
@@ -68,6 +70,30 @@ export async function createBookingAction(
   revalidatePath("/app");
   revalidatePath("/app/rides");
   redirect(`/app/rides/${result.bookingId}?new=1`);
+}
+
+export async function acceptQuoteAction(quoteId: string): Promise<ActionState> {
+  const session = await requireCustomer();
+  try {
+    const result = await acceptQuote(quoteId, session.user.id);
+    revalidatePath(`/app/rides/${result.bookingId}`);
+    revalidatePath("/app");
+    revalidatePath("/app/rides");
+    return { ok: true, success: `Price agreed · ${money(result.fare)} KES. Your rider is on the way.` };
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function declineQuoteAction(quoteId: string): Promise<ActionState> {
+  const session = await requireCustomer();
+  try {
+    const result = await declineQuote(quoteId, session.user.id);
+    revalidatePath(`/app/rides/${result.bookingId}`);
+    return { ok: true, success: "Price declined. We keep showing you other riders." };
+  } catch (error) {
+    return handleError(error);
+  }
 }
 
 export async function cancelRideAction(

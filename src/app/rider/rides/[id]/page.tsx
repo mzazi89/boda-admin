@@ -22,7 +22,7 @@ export default async function RiderRidePage({ params }: { params: Promise<{ id: 
   if (!ride || ride.riderId !== session.user.id) notFound();
 
   const settings = await getSettings();
-  const fare = ride.finalFare ?? ride.estimatedFare;
+  const fare = ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare;
   const split = splitCommission(fare, settings.commissionType, settings.commissionValue);
 
   return (
@@ -70,7 +70,7 @@ export default async function RiderRidePage({ params }: { params: Promise<{ id: 
       <TripControls
         bookingId={ride.id}
         status={ride.status}
-        estimatedFare={ride.estimatedFare}
+        estimatedFare={ride.agreedFare ?? ride.estimatedFare}
         customerPhone={ride.customer.phone}
         customerName={ride.customer.fullName}
       />

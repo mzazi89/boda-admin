@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import {
@@ -9,6 +9,7 @@ import {
   complaints,
   payments,
   riderProfiles,
+  riderWallets,
   transactions,
   users,
   withdrawals,
@@ -187,7 +188,8 @@ export async function getFinanceSummary() {
       failed: sql<string>`(select count(*) from payments where status = 'FAILED')::int`,
       withdrawalsPaid: sql<string>`(select coalesce(sum(amount),0) from withdrawals where status = 'PAID')::text`,
       withdrawalsPending: sql<string>`(select coalesce(sum(amount),0) from withdrawals where status in ('PENDING','APPROVED'))::text`,
-      outstanding: sql<string>`(select coalesce(sum(available_balance),0) from rider_wallets where available_balance < 0)::text`,
+      outstanding: sql<string>`(select coalesce(sum(outstanding_commission),0) from rider_wallets)::text`,
+      commissionDue: sql<string>`(select coalesce(sum(outstanding_commission),0) from rider_wallets where outstanding_commission > 0)::text`,
       monthCommission: sql<string>`(select coalesce(sum(commission_amount),0) from bookings where status = 'TRIP_COMPLETED' and completed_at >= ${monthStart})::text`,
       monthRevenue: sql<string>`(select coalesce(sum(final_fare),0) from bookings where status = 'TRIP_COMPLETED' and completed_at >= ${monthStart})::text`,
     })
@@ -209,7 +211,21 @@ export async function getFinanceSummary() {
     .orderBy(desc(payments.createdAt))
     .limit(20);
 
-  return { ...summary, recentPayments };
+  const commissionDebtors = await db
+    .select({
+      riderId: riderWallets.riderId,
+      riderName: users.fullName,
+      phone: users.phone,
+      outstanding: riderWallets.outstandingCommission,
+      available: riderWallets.availableBalance,
+    })
+    .from(riderWallets)
+    .innerJoin(users, eq(users.id, riderWallets.riderId))
+    .where(gt(riderWallets.outstandingCommission, "0"))
+    .orderBy(desc(riderWallets.outstandingCommission))
+    .limit(30);
+
+  return { ...summary, recentPayments, commissionDebtors };
 }
 
 export async function listWithdrawalsForAdmin(status?: string) {

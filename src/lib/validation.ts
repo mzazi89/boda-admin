@@ -288,12 +288,14 @@ export const platformSettingsSchema = z.object({
   logoUrl: z.string().trim().optional(),
   supportPhone: phoneSchema,
   supportEmail: optionalEmail,
+  supportWhatsapp: z.string().trim().max(20).optional(),
   contactAddress: z.string().trim().max(240).optional(),
   baseFare: z.coerce.number().min(0).max(10000),
   perKmFare: z.coerce.number().min(0).max(10000),
   minimumFare: z.coerce.number().min(0).max(10000),
   commissionType: z.enum(["PERCENTAGE", "FIXED"]),
   commissionValue: z.coerce.number().min(0).max(10000),
+  maxOutstandingCommission: z.coerce.number().min(0).max(10000).optional(),
   cancellationFee: z.coerce.number().min(0).max(10000),
   cancellationWindowMinutes: z.coerce.number().int().min(0).max(60),
   mpesaEnabled: z.union([z.literal("on"), z.boolean()]).optional(),
@@ -323,3 +325,9 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return map;
 }
+
+export const quoteSchema = z.object({
+  bookingId: z.string().uuid(),
+  amount: z.coerce.number().min(20, "Minimum price is 20 KES").max(100000, "Maximum price is 100,000 KES"),
+  note: z.string().trim().max(120).optional().or(z.literal("")),
+});

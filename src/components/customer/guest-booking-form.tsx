@@ -70,9 +70,16 @@ export function GuestBookingForm({ baseFare, perKmFare, minimumFare }: { baseFar
         ))}
       </div>
 
-      <div className="flex items-center justify-between rounded-xl bg-ink-950 px-4 py-3 text-white">
-        <span className="flex items-center gap-1.5 text-[12px] text-white/60"><Banknote className="h-3.5 w-3.5" /> Pay cash</span>
-        <span className="font-display text-xl font-extrabold tabular">{formatKES(fare.total)}</span>
+      <div className="rounded-xl border border-electric-200 bg-electric-50 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-700">
+            <Banknote className="h-3.5 w-3.5 text-electric-600" /> Pay cash to the rider
+          </span>
+          <span className="text-[11px] text-ink-500">guide {formatKES(fare.total)}</span>
+        </div>
+        <p className="mt-1 text-[10.5px] leading-relaxed text-ink-500">
+          The rider sends their price. You agree it here before the ride starts.
+        </p>
       </div>
 
       <SubmitButton size="lg" variant="electric" className="w-full">

@@ -979,12 +979,14 @@ export async function updateSettingsAction(
         logoUrl: data.logoUrl || null,
         supportPhone: data.supportPhone,
         supportEmail: data.supportEmail ?? null,
+        supportWhatsapp: data.supportWhatsapp || null,
         contactAddress: data.contactAddress ?? null,
         baseFare: money(data.baseFare),
         perKmFare: money(data.perKmFare),
         minimumFare: money(data.minimumFare),
         commissionType: data.commissionType,
         commissionValue: money(data.commissionValue),
+        maxOutstandingCommission: money(data.maxOutstandingCommission ?? 200),
         cancellationFee: money(data.cancellationFee),
         cancellationWindowMinutes: data.cancellationWindowMinutes,
         paymentMethods: {
@@ -1028,6 +1030,78 @@ export async function updateSettingsAction(
     revalidatePath("/app/book");
     revalidatePath("/");
     return { ok: true, success: "Settings saved. New fares apply to the next booking." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+
+/**
+ * Records cash commission the rider has paid back to the platform.
+ * Only finance/owner can clear a rider's debt; every change is audited.
+ */
+export async function settleCommissionAction(riderId: string, amount?: number): Promise<ActionState> {
+  const session = await requirePermission(PERMISSIONS.FINANCE_MANAGE);
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [wallet] = await tx
+        .select({ outstanding: riderWallets.outstandingCommission })
+        .from(riderWallets)
+        .where(eq(riderWallets.riderId, riderId))
+        .for("update")
+        .limit(1);
+
+      const outstanding = Number(wallet?.outstanding ?? 0);
+      if (outstanding <= 0) throw new BookingError("This rider has no outstanding commission.");
+
+      const requested = amount && amount > 0 ? amount : outstanding;
+      const settled = money(Math.min(requested, outstanding));
+
+      await tx
+        .update(riderWallets)
+        .set({
+          outstandingCommission: sql`${riderWallets.outstandingCommission} - ${settled}::numeric`,
+          updatedAt: new Date(),
+        })
+        .where(eq(riderWallets.riderId, riderId));
+
+      await tx.insert(transactions).values({
+        userId: riderId,
+        type: "ADJUSTMENT",
+        direction: "CREDIT",
+        amount: settled,
+        description: "Commission settled with platform",
+        reference: `COMM-${Date.now()}`,
+      });
+
+      await notify(
+        {
+          userId: riderId,
+          title: `Commission cleared · ${settled} KES`,
+          body: `Your unpaid commission is now ${money(Math.max(outstanding - Number(settled), 0))} KES.`,
+          type: "PAYMENT",
+          href: "/rider/earnings",
+        },
+        tx,
+      );
+
+      return { settled, remaining: money(Math.max(outstanding - Number(settled), 0)) };
+    });
+
+    await logAudit({
+      actorId: session.user.id,
+      actorRole: session.user.role,
+      action: "COMMISSION_SETTLED",
+      entityType: "rider_wallet",
+      entityId: riderId,
+      description: `Settled ${result.settled} KES of commission`,
+      metadata: { riderId, settled: result.settled },
+    });
+
+    revalidatePath("/admin/finance");
+    revalidatePath("/admin/riders");
+    return { ok: true, success: `Settled ${result.settled} KES. Remaining ${result.remaining} KES.` };
   } catch (error) {
     return fail(error);
   }

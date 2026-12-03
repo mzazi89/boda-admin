@@ -126,14 +126,16 @@ async function main() {
   await db.insert(schema.platformSettings).values({
     id: "default",
     platformName: "BodaGo",
-    supportPhone: "254700112233",
-    supportEmail: "support@bodago.co.ke",
-    contactAddress: "Bazaar Plaza, Moi Avenue, Nairobi",
+    supportPhone: "254741388986",
+    supportEmail: "bodagataka@gmail.com",
+    supportWhatsapp: "254741388986",
+    contactAddress: "Nairobi, Kenya",
     baseFare: "50.00",
     perKmFare: "30.00",
     minimumFare: "80.00",
     commissionType: "PERCENTAGE",
-    commissionValue: "15.00",
+    commissionValue: "1.00",
+    maxOutstandingCommission: "200.00",
     cancellationFee: "50.00",
     cancellationWindowMinutes: 2,
     paymentMethods: { mpesa: true, cash: true },
@@ -274,8 +276,8 @@ async function main() {
 
   console.log("→ Seeding 60 days of completed rides …");
   const approvedRiders = riderIds.filter((r) => r.status === "APPROVED");
-  const commissionValue = "15.00";
-  const earningsByRider = new Map<string, { available: number; lifetime: number }>();
+  const commissionValue = "1.00";
+  const earningsByRider = new Map<string, { available: number; lifetime: number; outstanding?: number }>();
 
   let bookingCounter = 1000;
 
@@ -388,7 +390,7 @@ async function main() {
 
       const running = earningsByRider.get(rider.userId) ?? { available: 0, lifetime: 0 };
       if (method === "MPESA") running.available += Number(split.riderEarnings);
-      else running.available -= Number(split.commissionAmount);
+      else running.outstanding = (running.outstanding ?? 0) + Number(split.commissionAmount);
       running.lifetime += Number(split.riderEarnings);
       earningsByRider.set(rider.userId, running);
 

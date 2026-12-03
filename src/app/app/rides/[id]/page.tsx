@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { rideOtp } from "@/lib/db/schema";
 import { requireCustomer } from "@/lib/auth/session";
-import { getRideDetail } from "@/lib/bookings/queries";
+import { getRideDetail, listBookingQuotes } from "@/lib/bookings/queries";
 import { readPickupCode } from "@/lib/bookings/engine";
 import { getSettings } from "@/lib/settings";
 import { STATUS_META, PAYMENT_METHOD_LABEL } from "@/lib/bookings/status";
@@ -14,6 +14,7 @@ import { formatKES, formatKenyanPhone } from "@/lib/money";
 import { formatDateTime, cn } from "@/lib/utils";
 import { PageHeader, SectionCard, DataRow } from "@/components/app/primitives";
 import { UserAvatar, Alert } from "@/components/ui/misc";
+import { QuoteList } from "@/components/customer/quote-list";
 import { Button } from "@/components/ui/button";
 import {
   CallRiderButton,
@@ -38,12 +39,13 @@ export default async function RideDetailPage({ params }: { params: Promise<{ id:
     db.select({ codeCipher: rideOtp.codeCipher }).from(rideOtp).where(eq(rideOtp.bookingId, id)).limit(1),
   ]);
 
+  const quotes = ride.status === "SEARCHING" ? await listBookingQuotes(id) : [];
   const code = readPickupCode(otpRow[0]?.codeCipher);
   const stepIndex = STEPS.indexOf(ride.status as (typeof STEPS)[number]);
   const active = ride.status !== "TRIP_COMPLETED" && ride.status !== "CANCELLED";
   const cancelled = ride.status === "CANCELLED";
   const showCode = ["RIDER_ASSIGNED", "RIDER_ARRIVING", "RIDER_ARRIVED"].includes(ride.status) && code;
-  const fare = ride.finalFare ?? ride.estimatedFare;
+  const fare = ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare;
   const paid = ride.payment?.status === "PAID";
   const simulated = process.env.NODE_ENV !== "production" || !process.env.DARAJA_CONSUMER_KEY;
 
@@ -70,6 +72,8 @@ export default async function RideDetailPage({ params }: { params: Promise<{ id:
           {Number(ride.cancellationFee) > 0 ? ` Fee ${formatKES(ride.cancellationFee)}.` : " No fee charged."}
         </Alert>
       ) : null}
+
+      {ride.status === "SEARCHING" ? <QuoteList quotes={quotes} /> : null}
 
       {showCode ? <PickupCodeCard code={code!} bookingId={ride.id} /> : null}
 
@@ -100,7 +104,14 @@ export default async function RideDetailPage({ params }: { params: Promise<{ id:
         {ride.instructions ? <p className="text-[11.5px] italic text-ink-500">“{ride.instructions}”</p> : null}
         <div className="divide-y divide-ink-100 border-t border-ink-100 pt-1">
           <DataRow label="Fare" value={<span className="tabular">{formatKES(fare)}</span>} />
-          <DataRow label="Payment" value={PAYMENT_METHOD_LABEL[ride.paymentMethod]} />
+          <DataRow
+            label="Payment"
+            value={
+              ride.paymentMethod === "CASH"
+                ? "Cash to rider"
+                : `M-Pesa in-app · ${PAYMENT_METHOD_LABEL[ride.paymentMethod]}`
+            }
+          />
           <DataRow label="Requested" value={formatDateTime(ride.createdAt)} />
         </div>
       </div>

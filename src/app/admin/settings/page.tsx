@@ -36,6 +36,7 @@ export default async function AdminSettingsPage() {
             <div className="space-y-2.5">
               <div className="space-y-1"><Label htmlFor="platformName">Platform name</Label><Input id="platformName" name="platformName" defaultValue={settings.platformName} required /></div>
               <div className="space-y-1"><Label htmlFor="supportPhone">Support phone</Label><Input id="supportPhone" name="supportPhone" defaultValue={settings.supportPhone} required /></div>
+              <div className="space-y-1"><Label htmlFor="supportWhatsapp">Support WhatsApp</Label><Input id="supportWhatsapp" name="supportWhatsapp" defaultValue={settings.supportWhatsapp ?? ""} inputMode="tel" /></div>
               <div className="space-y-1"><Label htmlFor="supportEmail">Support email</Label><Input id="supportEmail" name="supportEmail" defaultValue={settings.supportEmail ?? ""} /></div>
               <div className="space-y-1"><Label htmlFor="contactAddress">Address</Label><Input id="contactAddress" name="contactAddress" defaultValue={settings.contactAddress ?? ""} /></div>
               <div className="space-y-1"><Label htmlFor="logoUrl">Logo URL</Label><Input id="logoUrl" name="logoUrl" defaultValue={settings.logoUrl ?? ""} /></div>
@@ -57,6 +58,7 @@ export default async function AdminSettingsPage() {
                 </select>
               </div>
               <div className="space-y-1"><Label htmlFor="commissionValue">Commission value</Label><Input id="commissionValue" name="commissionValue" defaultValue={settings.commissionValue} inputMode="decimal" /></div>
+              <div className="space-y-1"><Label htmlFor="maxOutstandingCommission">Max unpaid commission (KES)</Label><Input id="maxOutstandingCommission" name="maxOutstandingCommission" defaultValue={settings.maxOutstandingCommission} inputMode="decimal" /></div>
             </div>
           </SectionCard>
 

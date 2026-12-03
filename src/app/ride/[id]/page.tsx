@@ -6,10 +6,13 @@ import { Bike, MapPin, Navigation, Phone, Star } from "lucide-react";
 import { db } from "@/lib/db";
 import { rideOtp } from "@/lib/db/schema";
 import { verifyGuestToken } from "@/lib/guest";
-import { getRideDetail } from "@/lib/bookings/queries";
+import { getRideDetail, listBookingQuotes } from "@/lib/bookings/queries";
+import { getSettings } from "@/lib/settings";
 import { readPickupCode } from "@/lib/bookings/engine";
 import { STATUS_META, type BookingStatus } from "@/lib/bookings/status";
 import { GuestAutoRefresh } from "@/components/customer/guest-refresh";
+import { QuoteList } from "@/components/customer/quote-list";
+import { SupportContacts } from "@/components/brand/support-contacts";
 import { Logo } from "@/components/brand/logo";
 import { UserAvatar } from "@/components/ui/misc";
 import { formatKES, formatKenyanPhone } from "@/lib/money";
@@ -35,6 +38,10 @@ export default async function GuestRidePage({
   if (!ride) notFound();
 
   const [otp] = await db.select({ codeCipher: rideOtp.codeCipher }).from(rideOtp).where(eq(rideOtp.bookingId, id)).limit(1);
+  const [quotes, settings] = await Promise.all([
+    ride.status === "SEARCHING" ? listBookingQuotes(id) : Promise.resolve([]),
+    getSettings(),
+  ]);
   const code = readPickupCode(otp?.codeCipher);
   const stepIndex = STEPS.indexOf(ride.status);
   const showCode = ["RIDER_ASSIGNED", "RIDER_ARRIVING", "RIDER_ARRIVED"].includes(ride.status) && code;
@@ -78,6 +85,8 @@ export default async function GuestRidePage({
           </div>
         ) : null}
 
+        {ride.status === "SEARCHING" ? <QuoteList quotes={quotes} token={k} /> : null}
+
         {showCode ? (
           <div className="rounded-2xl border border-electric-200 bg-electric-50 p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-electric-700">Give this to the rider</p>
@@ -118,7 +127,7 @@ export default async function GuestRidePage({
               Fare · cash {Number(ride.cancellationFee) > 0 ? `(+${formatKES(ride.cancellationFee)} fee)` : ""}
             </span>
             <span className="font-display text-lg font-bold tabular text-ink-950">
-              {formatKES(ride.finalFare ?? ride.estimatedFare)}
+              {formatKES(ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare)}
             </span>
           </div>
           <p className="text-[10.5px] text-ink-400">Booked {formatTime(ride.createdAt)} EAT · keep this page open</p>
@@ -128,9 +137,16 @@ export default async function GuestRidePage({
           <Link href="/book" className="flex-1 rounded-xl bg-ink-950 py-3 text-center text-[13px] font-semibold text-white">Book another</Link>
           <Link href="/register" className="flex-1 rounded-xl border border-ink-200 bg-white py-3 text-center text-[13px] font-semibold text-ink-900">Create account</Link>
         </div>
-        <p className="flex items-center justify-center gap-1 pb-4 text-[10.5px] text-ink-400">
+        <p className="flex items-center justify-center gap-1 text-[10.5px] text-ink-400">
           <Bike className="h-3 w-3" /> Save this link to check your ride later
         </p>
+        <SupportContacts
+          className="justify-center pb-6"
+          phone={settings.supportPhone}
+          whatsapp={settings.supportWhatsapp}
+          email={settings.supportEmail}
+          compact
+        />
       </main>
     </div>
   );

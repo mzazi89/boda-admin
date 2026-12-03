@@ -57,7 +57,7 @@ export default async function CustomerHome() {
                     <p className="truncate text-[12.5px] font-medium text-ink-900">{ride.destination}</p>
                     <p className="text-[10.5px] text-ink-400">{formatDateTime(ride.createdAt)}</p>
                   </div>
-                  <span className="text-[12.5px] font-bold tabular text-ink-950">{formatKES(ride.finalFare ?? ride.estimatedFare)}</span>
+                  <span className="text-[12.5px] font-bold tabular text-ink-950">{formatKES(ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare)}</span>
                   <StatusPill status={ride.status} dot={false} />
                 </Link>
               </li>

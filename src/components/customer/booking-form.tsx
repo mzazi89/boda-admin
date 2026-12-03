@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { ArrowRight, Banknote, Bike, MapPin, Navigation, Smartphone, Star } from "lucide-react";
+import { ArrowRight, Banknote, Bike, MapPin, Navigation, Smartphone } from "lucide-react";
 
 import { createBookingAction } from "@/actions/booking.actions";
 import type { ActionState } from "@/actions/types";
@@ -156,21 +156,21 @@ export function BookingForm({
         </Field>
       ) : null}
 
-      <div className="rounded-2xl border border-ink-100 bg-ink-950 p-4 text-white">
+      <div className="rounded-2xl border border-electric-200 bg-electric-50 p-4">
         <div className="flex items-end justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">Estimated fare</p>
-            <p className="mt-1 font-display text-3xl font-extrabold tabular">{formatKES(fare.total)}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-electric-700">Guide price</p>
+            <p className="mt-1 font-display text-2xl font-extrabold tabular text-ink-950">{formatKES(fare.total)}</p>
           </div>
-          <div className="text-right text-[11px] leading-relaxed text-white/50">
+          <div className="text-right text-[10.5px] leading-relaxed text-ink-500">
             <p>Base {formatKES(fare.baseFare)}</p>
-            {Number(fare.distanceCharge) > 0 ? <p>+ {formatKES(fare.distanceCharge)} distance</p> : null}
-            {fare.rideTypeMultiplier !== 1 ? <p>× {fare.rideTypeMultiplier} {RIDE_TYPE_LABEL[rideType]}</p> : null}
-            {fare.minimumApplied ? <p className="text-volt-400">minimum fare applied</p> : null}
+            {Number(fare.distanceCharge) > 0 ? <p>+ {formatKES(fare.distanceCharge)}</p> : null}
+            {fare.minimumApplied ? <p>minimum applied</p> : null}
           </div>
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-white/40">
-          <Star className="h-3 w-3" /> Final fare is confirmed with the rider before payment. No maps used.
+        <p className="mt-2 text-[11px] leading-relaxed text-ink-600">
+          Your rider sets the final price. You agree it here before the ride starts.
+          {payment === "CASH" ? " Cash goes straight to the rider." : " M-Pesa is paid in-app."}
         </p>
       </div>
 

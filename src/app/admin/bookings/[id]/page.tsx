@@ -43,7 +43,7 @@ export default async function AdminBookingDetail({ params }: { params: Promise<{
             <DataRow label="Rider" value={ride.rider ? `${ride.rider.fullName} · ${ride.rider.motorbikeRegNo}` : "Not assigned"} />
             <DataRow label="Pickup" value={ride.pickupLocation} />
             <DataRow label="Destination" value={ride.destination} />
-            <DataRow label="Fare" value={formatKES(ride.finalFare ?? ride.estimatedFare)} />
+            <DataRow label="Fare" value={formatKES(ride.finalFare ?? ride.agreedFare ?? ride.estimatedFare)} />
             <DataRow label="Commission" value={ride.commissionAmount ? formatKES(ride.commissionAmount) : "—"} />
             <DataRow label="Rider earnings" value={ride.riderEarnings ? formatKES(ride.riderEarnings) : "—"} />
             <DataRow label="Payment" value={`${PAYMENT_METHOD_LABEL[ride.paymentMethod]} · ${ride.payment?.status ?? "PENDING"}`} />

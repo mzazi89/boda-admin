@@ -6,10 +6,10 @@ import { Check, Loader2, MapPin, Navigation, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  acceptRideAction,
   completeTripAction,
   markArrivedAction,
   markArrivingAction,
+  quoteRideAction,
   rejectRideAction,
   riderCancelAction,
   setAvailabilityAction,
@@ -65,6 +65,7 @@ export function AvailabilityToggle({ online }: { online: boolean }) {
 
 export function OfferCard({
   offer,
+  myQuote,
 }: {
   offer: {
     bookingId: string;
@@ -76,34 +77,37 @@ export function OfferCard({
     instructions: string | null;
     distanceKm: string | null;
   };
+  myQuote?: { amount: string; status: string } | null;
 }) {
+  const [state, formAction] = useActionState(quoteRideAction, initial);
   const [pending, startTransition] = useTransition();
+  const [price, setPrice] = useState<string>(myQuote?.amount ? String(Math.round(Number(myQuote.amount))) : "");
   const router = useRouter();
 
-  const run = (action: () => Promise<ActionState>, success?: () => void) =>
+  const decline = () =>
     startTransition(async () => {
-      const result = await action();
+      const result = await rejectRideAction(offer.bookingId);
       if (result.error) toast.error(result.error);
       else {
-        toast.success(result.success ?? "Done");
-        success?.();
+        toast.success(result.success ?? "Declined");
         router.refresh();
       }
     });
+
+  const waiting = Boolean(myQuote);
 
   return (
     <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-400">{offer.bookingCode}</p>
-          <p className="mt-0.5 font-display text-xl font-extrabold tabular text-ink-950">{formatKES(offer.fare)}</p>
-          <p className="text-[11px] text-ink-500">
-            {offer.paymentMethod === "MPESA" ? "M-Pesa" : "Cash"}
+          <p className="mt-0.5 text-[11px] text-ink-500">
+            {offer.paymentMethod === "MPESA" ? "Pays in-app via M-Pesa" : "Pays you cash"}
             {offer.distanceKm ? ` · ${offer.distanceKm} km` : ""}
           </p>
         </div>
         <span className="rounded-full bg-volt-50 px-2.5 py-1 text-[10.5px] font-semibold text-volt-800 ring-1 ring-volt-200">
-          New request
+          {waiting ? "Price sent" : "New request"}
         </span>
       </div>
 
@@ -116,29 +120,41 @@ export function OfferCard({
           <Navigation className="mt-0.5 h-3.5 w-3.5 shrink-0 text-electric-600" />
           <p className="text-[12px] font-medium text-ink-800">{offer.destination}</p>
         </div>
-        {offer.instructions ? (
-          <p className="text-[11px] italic text-ink-500">“{offer.instructions}”</p>
-        ) : null}
+        {offer.instructions ? <p className="text-[11px] italic text-ink-500">“{offer.instructions}”</p> : null}
       </div>
 
-      <div className="mt-3 flex gap-2">
-        <Button
-          className="flex-1"
-          variant="volt"
-          disabled={pending}
-          onClick={() =>
-            run(
-              () => acceptRideAction(offer.bookingId),
-              () => router.push(`/rider/rides/${offer.bookingId}`),
-            )
-          }
-        >
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Accept
-        </Button>
-        <Button variant="outline" disabled={pending} onClick={() => run(() => rejectRideAction(offer.bookingId))}>
-          <X className="h-4 w-4" /> Decline
-        </Button>
-      </div>
+      {state.error ? <p className="mt-2 text-[11.5px] font-medium text-red-600">{state.error}</p> : null}
+      {state.success ? <p className="mt-2 text-[11.5px] font-medium text-volt-700">{state.success}</p> : null}
+
+      <form action={formAction} className="mt-3 space-y-2">
+        <input type="hidden" name="bookingId" value={offer.bookingId} />
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Label htmlFor={`price-${offer.bookingId}`} className="text-[11px] text-ink-500">
+              Your price (KES)
+            </Label>
+            <Input
+              id={`price-${offer.bookingId}`}
+              name="amount"
+              inputMode="numeric"
+              required
+              value={price}
+              onChange={(event) => setPrice(event.target.value.replace(/[^\d]/g, ""))}
+              placeholder={`guide ${Math.round(Number(offer.fare))}`}
+              className="mt-1 h-10 text-[14px] font-semibold tabular"
+            />
+          </div>
+          <Button type="submit" variant="volt" className="h-10">
+            {waiting ? "Update price" : "Send price"}
+          </Button>
+        </div>
+        <div className="flex items-center justify-between">
+          <p className="text-[10.5px] text-ink-400">Guide {formatKES(offer.fare)} · customer must agree</p>
+          <button type="button" disabled={pending} onClick={decline} className="text-[11px] font-semibold text-ink-400">
+            {pending ? "…" : "Decline"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -223,12 +239,18 @@ export function TripControls({
       {status === "TRIP_STARTED" ? (
         <form action={completeAction} className="space-y-2 rounded-2xl border border-volt-200 bg-volt-50 p-4">
           <input type="hidden" name="bookingId" value={bookingId} />
-          <Label htmlFor="finalFare" className="text-volt-900">Final fare (KES)</Label>
-          <FormError message={completeState.error} />
-          <div className="flex gap-2">
-            <Input id="finalFare" name="finalFare" inputMode="decimal" defaultValue={estimatedFare} className="h-12 tabular" />
-            <Button type="submit" className="h-12" variant="volt">Complete</Button>
+          <input type="hidden" name="finalFare" value={estimatedFare} />
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-volt-800">Agreed fare</p>
+              <p className="font-display text-xl font-extrabold tabular text-ink-950">{formatKES(estimatedFare)}</p>
+            </div>
+            <p className="max-w-[45%] text-right text-[10.5px] leading-snug text-volt-900/70">
+              Fixed price the customer agreed to.
+            </p>
           </div>
+          <FormError message={completeState.error} />
+          <Button type="submit" className="h-12 w-full" variant="volt">Complete trip</Button>
           {completeState.success ? <p className="text-[11.5px] font-medium text-volt-900">{completeState.success}</p> : null}
         </form>
       ) : null}
