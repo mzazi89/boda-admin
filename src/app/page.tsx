@@ -1,15 +1,48 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { SupportContacts } from "@/components/brand/support-contacts";
 import { Button } from "@/components/ui/button";
 import { getSettings, operatingHoursLabel } from "@/lib/settings";
+import { getSession } from "@/lib/auth/session";
+import { PORTAL, PORTAL_URLS, portalOf, wrongPortalMessage } from "@/lib/portal";
+import { PortalEntry } from "@/components/portal/portal-entry";
 import { formatKES } from "@/lib/money";
 import { SITE } from "@/lib/site";
 
 export default async function LandingPage() {
   const settings = await getSettings();
+
+  if (PORTAL !== "customer") {
+    const session = await getSession();
+    const role = session?.user.role;
+
+    if (PORTAL === "rider" && role === "RIDER") redirect("/rider");
+    if (PORTAL === "admin" && role && portalOf(role) === "admin") redirect("/admin");
+
+    const notice =
+      role && portalOf(role) !== PORTAL
+        ? {
+            title: `You are signed in as ${session!.user.fullName}`,
+            body: wrongPortalMessage(role),
+            href: PORTAL_URLS[portalOf(role)],
+            label: "Open my app",
+          }
+        : null;
+
+    return (
+      <PortalEntry
+        portal={PORTAL}
+        platformName={settings.platformName}
+        supportPhone={settings.supportPhone}
+        supportWhatsapp={settings.supportWhatsapp}
+        supportEmail={settings.supportEmail}
+        notice={notice}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-white">

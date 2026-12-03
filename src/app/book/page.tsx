@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Bike, ShieldCheck } from "lucide-react";
 
+import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
+import { PORTAL, PORTAL_URLS } from "@/lib/portal";
 import { SupportContacts } from "@/components/brand/support-contacts";
 import { GuestBookingForm } from "@/components/customer/guest-booking-form";
 import { getSettings, isWithinOperatingHours, operatingHoursLabel } from "@/lib/settings";

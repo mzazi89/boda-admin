@@ -5,12 +5,17 @@ import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 import { getSession, homeForRole } from "@/lib/auth/session";
+import { PORTAL } from "@/lib/portal";
 
 export const metadata: Metadata = { title: "Create your account" };
 
 export default async function RegisterPage() {
   const session = await getSession();
   if (session) redirect(homeForRole(session.user.role));
+
+  // Riders and staff sign up on their own site.
+  if (PORTAL === "rider") redirect("/register/rider");
+  if (PORTAL === "admin") redirect("/login");
 
   return (
     <AuthShell

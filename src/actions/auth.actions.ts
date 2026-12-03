@@ -23,6 +23,7 @@ import {
   homeForRole,
 } from "@/lib/auth/session";
 import { logAudit } from "@/lib/audit";
+import { portalAllows, wrongPortalMessage } from "@/lib/portal";
 import { normalizeKenyanPhone } from "@/lib/money";
 import { notify, notifyStaff } from "@/lib/notifications";
 import { POLICIES, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
@@ -86,6 +87,10 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   }
   if (user.status === "DEACTIVATED") {
     return { error: "This account has been deactivated. Contact your administrator." };
+  }
+
+  if (!portalAllows(user.role as AppRole)) {
+    return { error: wrongPortalMessage(user.role as AppRole) };
   }
 
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));

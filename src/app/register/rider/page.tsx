@@ -5,18 +5,20 @@ import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RiderRegisterForm } from "@/components/auth/rider-register-form";
 import { getSession, homeForRole } from "@/lib/auth/session";
+import { PORTAL, PORTAL_URLS } from "@/lib/portal";
 
 export const metadata: Metadata = { title: "Rider application" };
 
 export default async function RiderRegisterPage() {
   const session = await getSession();
   if (session) redirect(homeForRole(session.user.role));
+  if (PORTAL === "admin") redirect(`${PORTAL_URLS.rider}/register/rider`);
 
   return (
     <AuthShell
       wide
       title="Become a BodaGo rider"
-      subtitle="Join a vetted fleet. Keep 85% of every fare and withdraw to M-Pesa any day."
+      subtitle="Join a vetted fleet. Price every ride yourself, pay 1% commission and withdraw M-Pesa fares any day."
       footer={
         <p>
           Already applied?{" "}

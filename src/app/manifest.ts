@@ -1,13 +1,37 @@
 import type { MetadataRoute } from "next";
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
-    id: "/",
+import { PORTAL } from "@/lib/portal";
+
+const COPY = {
+  customer: {
     name: "BodaGo — Boda Boda Hailing",
-    short_name: "BodaGo",
+    short: "BodaGo",
     description:
       "Book a verified boda boda in Kenya. Riders quote the price, you agree it, pay cash or M-Pesa in-app.",
-    start_url: "/?source=pwa",
+    start: "/?source=pwa",
+  },
+  rider: {
+    name: "BodaGo Rider",
+    short: "BodaGo Rider",
+    description: "Set your own price, accept rides and track cash and M-Pesa earnings.",
+    start: "/rider?source=pwa",
+  },
+  admin: {
+    name: "BodaGo Admin",
+    short: "BodaGo Admin",
+    description: "Owner and staff console for riders, bookings, commission and payouts.",
+    start: "/admin?source=pwa",
+  },
+} as const;
+
+export default function manifest(): MetadataRoute.Manifest {
+  const copy = COPY[PORTAL];
+  return {
+    id: "/",
+    name: copy.name,
+    short_name: copy.short,
+    description: copy.description,
+    start_url: copy.start,
     scope: "/",
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
@@ -23,10 +47,20 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    shortcuts: [
-      { name: "Book a ride", short_name: "Book", url: "/book", description: "Request a boda without signing up" },
-      { name: "My rides", short_name: "Rides", url: "/app/rides", description: "Your ride history" },
-      { name: "Rider dashboard", short_name: "Rider", url: "/rider", description: "Manage requests and earnings" },
-    ],
+    shortcuts:
+      PORTAL === "customer"
+        ? [
+            { name: "Book a ride", short_name: "Book", url: "/book", description: "Request a boda without signing up" },
+            { name: "My rides", short_name: "Rides", url: "/app/rides", description: "Your ride history" },
+          ]
+        : PORTAL === "rider"
+          ? [
+              { name: "Requests", short_name: "Requests", url: "/rider/requests", description: "Open ride requests" },
+              { name: "Earnings", short_name: "Earnings", url: "/rider/earnings", description: "Wallet and commission" },
+            ]
+          : [
+              { name: "Overview", short_name: "Overview", url: "/admin", description: "Live operations" },
+              { name: "Finance", short_name: "Finance", url: "/admin/finance", description: "Commission and payouts" },
+            ],
   };
 }

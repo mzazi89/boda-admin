@@ -1,22 +1,25 @@
 import type { Metadata, Viewport } from "next";
 
 import { Toaster } from "@/components/ui/toaster";
+import { PORTAL, PORTAL_META } from "@/lib/portal";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker";
 import "./globals.css";
 
+const PORTAL_NAME = PORTAL_META[PORTAL].label;
+
 export const metadata: Metadata = {
   title: {
-    default: "BodaGo — Boda Boda hailing for Kenya",
-    template: "%s · BodaGo",
+    default: `${PORTAL_NAME} — ${PORTAL_META[PORTAL].title}`,
+    template: `%s · ${PORTAL_NAME}`,
   },
   description:
     "Request a trusted boda boda in seconds. Transparent KES fares, M-Pesa payments, verified riders and live ride status — no maps needed.",
-  applicationName: "BodaGo",
+  applicationName: PORTAL_NAME,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "BodaGo",
+    title: PORTAL_NAME,
     statusBarStyle: "black-translucent",
   },
   icons: {
@@ -29,7 +32,7 @@ export const metadata: Metadata = {
   },
   formatDetection: { telephone: true, address: false, email: false },
   keywords: ["boda boda", "Kenya", "Nairobi", "ride hailing", "M-Pesa", "motorbike taxi"],
-  authors: [{ name: "BodaGo" }],
+  authors: [{ name: PORTAL_NAME }],
   openGraph: {
     title: "BodaGo — Boda Boda hailing for Kenya",
     description:
