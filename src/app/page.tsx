@@ -29,7 +29,7 @@ export default async function LandingPage() {
             Book a boda. <span className="text-electric-600">No map, no haggling.</span>
           </h1>
           <p className="mt-3 max-w-md text-[14px] leading-relaxed text-ink-500">
-            Type your pickup and destination. A verified rider accepts, you share a 4-digit code, and you pay cash or M-Pesa.
+            Type your pickup and destination. Riders send their price, you agree it, then share a 4-digit code. Cash to the rider, or M-Pesa in-app.
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             <Button asChild size="lg" variant="electric"><Link href="/book">Request a ride <ArrowRight className="h-4 w-4" /></Link></Button>
@@ -40,8 +40,8 @@ export default async function LandingPage() {
 
         <section className="grid grid-cols-3 gap-3 border-t border-ink-100 py-6">
           {[
-            { label: "Base fare", value: formatKES(settings.baseFare) },
-            { label: "Per km", value: formatKES(settings.perKmFare) },
+            { label: "Guide base", value: formatKES(settings.baseFare) },
+            { label: "Guide per km", value: formatKES(settings.perKmFare) },
             { label: "Minimum", value: formatKES(settings.minimumFare) },
           ].map((item) => (
             <div key={item.label}>
@@ -54,7 +54,7 @@ export default async function LandingPage() {
         <section className="grid gap-2 border-t border-ink-100 py-6 sm:grid-cols-3">
           {[
             { title: "Verified riders", body: "ID, licence and motorbike checked before approval." },
-            { title: "Pickup code", body: "You confirm the right rider before the trip starts." },
+            { title: "You agree the price", body: "The rider sends a price. Nothing moves until you accept." },
             { title: "Pay your way", body: "Cash to the rider or M-Pesa STK push. Receipt every time." },
           ].map((item) => (
             <div key={item.title} className="rounded-xl border border-ink-100 p-4">
