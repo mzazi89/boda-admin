@@ -5,6 +5,7 @@ import { PORTAL, PORTAL_META } from "@/lib/portal";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker";
 import "./globals.css";
+import { fontClassNames } from "./fonts";
 
 const PORTAL_NAME = PORTAL_META[PORTAL].label;
 
@@ -59,7 +60,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-KE" suppressHydrationWarning>
+    <html lang="en-KE" className={fontClassNames} suppressHydrationWarning>
       <head>
         {/* Older iOS versions still require the apple-prefixed capability flag. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
